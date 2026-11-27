@@ -17,6 +17,15 @@ npm run dev
 
 Web: **http://localhost:5181**. API: http://localhost:3011. Mở web bằng đúng hostname cấu hình `APP_ORIGIN`; không đổi giữa `localhost` và `127.0.0.1` khi đăng nhập/upload. Vite proxy `/api` và `/media`, frontend không chứa database/S3 credentials.
 
+Nếu trước đó đã chạy profile Docker `app`, chuyển về dev bằng các lệnh sau để giải phóng cổng 5181. Chỉ dừng web/API; SeaweedFS và volume dữ liệu vẫn được giữ:
+
+```sh
+docker compose --profile app stop web api
+npm run dev
+```
+
+Không chạy web Docker và Vite dev cùng lúc trên cổng 5181. Khi chuyển ngược sang Docker, nhấn `Ctrl+C` tại terminal chạy dev rồi chạy `docker compose --profile app up -d`.
+
 `setup:local` tạo `.env` riêng nếu chưa tồn tại: chỉ lấy **DATABASE_URL** từ cấu hình block10 (hoặc biến môi trường), đổi sang schema **block11**, sinh secret mới. Không sao chép code, tài khoản, session hay dữ liệu. Nếu không dùng cấu hình cũ, tạo `.env` từ `.env.example`, điền kết nối DB và các secret rồi chạy `setup:local` để tạo `.runtime/s3.json`. Script không in secret và không ghi đè `.env` đã tồn tại.
 
 Với Supabase, dùng kết nối trực tiếp hoặc **session pooler cổng 5432**, bật xác thực TLS theo cấu hình dự án. `DIRECT_URL` tùy chọn cho migrations; runtime dùng `DATABASE_URL`. CLI/runtime chỉ chấp nhận schema `block11` hoặc `block11_test_<hex>`; không sửa schema các bài trước. Các bảng ứng dụng không cần expose qua Supabase Data API.
@@ -97,6 +106,7 @@ npm run test:integration -- --configured-db --restart-storage
 - Browser suite dùng Chrome headless (`CHROME_PATH` tùy chọn), HTTP server test, Vite, repository trong RAM và cảnh quan tự tạo; kiểm tra register/login, reload, upload nhiều ảnh, sửa/xóa, desktop 1440/mobile 390, lazy/srcset và focus modal. Screenshot và báo cáo ở `artifacts/browser/`.
 - Integration suite dùng **PostgreSQL/Prisma và SeaweedFS thật**, schema ngẫu nhiên `block11_test_<hex>`, không chạm dữ liệu gallery chính. Cần truyền `GALLERY_TEST_DATABASE_URL` hoặc chủ động bật `--configured-db` để dùng server DB đã cấu hình. Suite tạo rồi xóa schema và các object của riêng nó; báo cáo ở `artifacts/integration-report.json`. `--restart-storage` khởi động lại container local, không chạy khi có người đang upload.
 - `npm run fixtures` tạo JPEG/PNG, orientation/GPS giả lập, text đổi đuôi, ảnh thiếu bytes, quá 10 MiB và quá 40 MP ở `.runtime/fixtures/`. Kiểm thử quá byte/pixel có thể gửi qua API để vượt kiểm tra sớm trên UI.
+- Fixture có chữ `TOP / UP`, mũi tên và bốn góc màu A/B/C/D để dễ kiểm tra hướng bằng mắt. `orientation-gps.jpg` lưu pixel xoay ngang với EXIF=6; sau chuẩn hóa ảnh phải có chữ đúng chiều, A/B ở trên và C/D ở dưới. So sánh hai file trong `.runtime/fixtures/previews/` để thấy pixel gốc và đầu ra đã chuẩn hóa; trình duyệt có thể tự xoay file gốc theo EXIF. `over-10mib.jpg` là JPEG nhiễu màu thật dưới 40 MP, chỉ vượt giới hạn byte. Chạy lại generator không thay các ảnh đã upload lên gallery; cần upload các file mới.
 - Khi nghiệm thu, dùng DevTools Network lưu multipart/response từng file/GET media, kiểm tra `currentSrc` ở viewport/DPR tương ứng và truy vấn `Photo`, `PhotoVariant`, `StorageOperation`. Các báo cáo/screenshot và fixture local được gitignore.
 
 Dependency ảnh dùng Sharp 0.35.5 trở lên. Root package override Effect 3.22.5 trong chuỗi Prisma để áp dụng bản vá mà không hạ major Prisma; lockfile khóa phiên bản cụ thể. Kiểm tra `npm audit --omit=dev` sau khi cập nhật dependency.
