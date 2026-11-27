@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
-import {chromium} from 'playwright-core';
+import {chromium, type Page} from 'playwright-core';
 import sharp from 'sharp';
 import {fixture} from '../api/test/fixtures.js';
 
@@ -22,7 +22,9 @@ const scenes=[
 const buffers:Buffer[]=[];
 for(const scene of scenes){
   const source=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1200"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${scene.sky}"/><stop offset="1" stop-color="#f6f3e8"/></linearGradient></defs><rect width="1800" height="1200" fill="url(#sky)"/><circle cx="1270" cy="320" r="135" fill="${scene.sun}"/><path d="M-100 900 Q350 220 1000 920 T1900 600 V1300 H-100Z" fill="${scene.back}"/><path d="M-100 1150 Q700 370 1500 950 T1900 1000 V1300 H-100Z" fill="${scene.front}"/></svg>`);
-  const data=await sharp(source).png().toBuffer();buffers.push(data);
+  const pipeline=sharp(source);
+  if(scene===scenes[scenes.length-1]) pipeline.resize(1800,2400,{fit:'cover'});
+  const data=await pipeline.png().toBuffer();buffers.push(data);
   await f.service.upload(owner.id,data,{title:scene.title,alt:scene.alt});
 }
 const http=f.app.listen(0,'127.0.0.1');
@@ -36,6 +38,32 @@ const base=`http://127.0.0.1:${viteAddress.port}`;
 // Browser Origin must match the frontend origin, as it does in real deployments.
 f.config.origin=base;
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH??['/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+async function checkPhotoViewer(page:Page, screenshot:string) {
+  const trigger=page.getByRole('button',{name:'Phóng to ảnh',exact:true}).first();
+  await trigger.click();
+  const viewer=page.getByRole('dialog',{name:'Ảnh phóng to',exact:true});
+  await viewer.waitFor();
+  const img=viewer.locator('img');
+  await img.evaluate(async(image:HTMLImageElement)=>{await image.decode();});
+  await page.waitForFunction(()=>document.querySelector<HTMLImageElement>('.photo-viewer img')?.style.visibility==='visible');
+  assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
+  assert.ok((await img.getAttribute('src'))?.endsWith('/1600.webp'));
+  const bounds=await img.boundingBox();assert.ok(bounds);
+  const viewport=page.viewportSize()!;
+  assert.ok(bounds.x>=0 && bounds.y>=0 && bounds.x+bounds.width<=viewport.width+1 && bounds.y+bounds.height<=viewport.height+1);
+  const ratio=await img.evaluate((image:HTMLImageElement)=>({actual:image.width/image.height,natural:image.naturalWidth/image.naturalHeight}));
+  assert.ok(Math.abs(ratio.actual-ratio.natural)<0.01);
+  await img.click();assert.equal(await viewer.isVisible(),true);
+  await viewer.getByRole('button',{name:'Đóng ảnh phóng to'}).focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('.photo-viewer')),true);
+  await page.screenshot({path:resolve(artifacts,screenshot)});
+  await page.keyboard.press('Escape');await viewer.waitFor({state:'detached'});
+  assert.equal(await trigger.evaluate(element=>element===document.activeElement),true);
+  assert.notEqual(await page.evaluate(()=>document.body.style.overflow),'hidden');
+  await trigger.click();await viewer.click({position:{x:5,y:5}});await viewer.waitFor({state:'detached'});
+  await trigger.click();await viewer.getByRole('button',{name:'Đóng ảnh phóng to'}).click();await viewer.waitFor({state:'detached'});
+}
 const errors:string[]=[],report:Record<string,unknown>={};
 try{
   const context=await browser.newContext({viewport:{width:1440,height:1000},deviceScaleFactor:1});
@@ -48,6 +76,19 @@ try{
   assert.equal(image.loading,'eager');assert.equal(image.priority,'high');assert.equal(image.decoding,'async');assert.ok(image.srcset.includes('320w'));assert.ok(!image.src.endsWith('/1600.webp'));
   assert.equal(await page.locator('.photo-card img').nth(1).getAttribute('loading'),'lazy');
   await page.screenshot({path:resolve(artifacts,'desktop-feed.png')});
+  await checkPhotoViewer(page,'desktop-photo-viewer.png');
+  await page.locator('.photo-link').first().click();
+  await checkPhotoViewer(page,'desktop-detail-viewer.png');
+  await page.goto(base);await page.locator('.photo-card').first().waitFor();
+  const zoom=page.getByRole('button',{name:'Phóng to ảnh',exact:true}).first();
+  await page.route('**/media/**/1600.webp',route=>route.abort());
+  await zoom.click();
+  const viewer=page.getByRole('dialog',{name:'Ảnh phóng to'});
+  await viewer.getByRole('button',{name:'Thử lại'}).waitFor();
+  await page.unroute('**/media/**/1600.webp');
+  await viewer.getByRole('button',{name:'Thử lại'}).click();
+  await viewer.locator('img').evaluate(async(img:HTMLImageElement)=>{await img.decode();});
+  await viewer.getByRole('button',{name:'Đóng ảnh phóng to'}).click();
   await page.getByRole('link',{name:'Tạo ảnh mới',exact:true}).first().click();
   await page.getByRole('link',{name:'Đăng ký',exact:true}).click();
   await page.getByLabel('Tên hiển thị').fill('Minh An');await page.getByLabel('Email',{exact:true}).fill('browser-member@example.com');await page.getByLabel('Mật khẩu',{exact:true}).fill('browser-test-password-123');
@@ -74,6 +115,7 @@ try{
   assert.equal(await phone.locator('.bottom-nav').isVisible(),true);
   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   await phone.screenshot({path:resolve(artifacts,'mobile-feed.png')});
+  await checkPhotoViewer(phone,'mobile-photo-viewer.png');
   await phone.locator('.mobile-header').getByRole('link',{name:'Tạo ảnh mới'}).click();
   await phone.getByLabel('Email',{exact:true}).fill('browser-member@example.com');await phone.getByLabel('Mật khẩu',{exact:true}).fill('browser-test-password-123');await phone.getByRole('button',{name:'Đăng nhập',exact:true}).click();
   await phone.getByRole('dialog').waitFor();
@@ -85,7 +127,7 @@ try{
   await phone.getByRole('button',{name:'Chia sẻ ảnh',exact:true}).click();await phone.getByRole('button',{name:'Xem ảnh của tôi',exact:true}).click();await phone.locator('.photo-grid>a').first().waitFor();
   await phone.screenshot({path:resolve(artifacts,'mobile-profile.png'),fullPage:true});
   assert.deepEqual(errors,[]);
-  Object.assign(report,{passed:true,desktop:'1440x1000',mobile:'390x844',responsiveImage:image,mediaRequests,checks:['registration','session reload','2-file upload','per-file results','edit','delete','responsive layout','native image loading','modal keyboard focus'],note:'In-memory repositories and generated landscape fixtures; real PostgreSQL/S3 checks are separate.'});
+  Object.assign(report,{passed:true,desktop:'1440x1000',mobile:'390x844',responsiveImage:image,mediaRequests,checks:['registration','session reload','2-file upload','per-file results','edit','delete','responsive layout','native image loading','modal keyboard focus','photo viewer desktop/mobile and detail','photo viewer aspect ratio, backdrop, Escape, focus and retry'],note:'In-memory repositories and generated landscape fixtures; real PostgreSQL/S3 checks are separate.'});
   await writeFile(resolve(artifacts,'report.json'),JSON.stringify(report,null,2));
   console.info('Browser checks passed: desktop/mobile auth, batch upload, edit/delete and responsive images.');
-}finally{await browser.close();await vite.close();await new Promise<void>(resolve=>http.close(()=>resolve()));}
+}catch(error){console.error(error);throw error;}finally{await browser.close();await vite.close();await new Promise<void>(resolve=>{http.close(()=>resolve());http.closeAllConnections();});}
