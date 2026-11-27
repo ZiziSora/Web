@@ -33,7 +33,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   if (!Number.isSafeInteger(trustProxyHops) || trustProxyHops < 0) throw new Error('TRUST_PROXY_HOPS không hợp lệ.');
   return { ...db, secret, origin: origin.origin, production, trustProxyHops,
     port: integer(env, 'PORT', 3011, 65535), maxFileBytes: integer(env, 'MAX_FILE_BYTES', 10 * 1024 ** 2, 50 * 1024 ** 2),
-    maxRequestBytes: integer(env, 'MAX_REQUEST_BYTES', 52 * 1024 ** 2, 260 * 1024 ** 2),
+    maxRequestBytes: integer(env, 'MAX_REQUEST_BYTES', 55 * 1024 ** 2, 260 * 1024 ** 2),
     maxPixels: integer(env, 'MAX_PIXELS', 40_000_000, 100_000_000), widths: [...new Set(widths)].sort((a,b) => a-b),
     maxUploads: integer(env, 'MAX_ACTIVE_UPLOADS', 2, 8), cleanupInterval: integer(env, 'CLEANUP_INTERVAL_MS', 60_000),
     leaseMs: integer(env, 'OPERATION_LEASE_MS', 300_000),

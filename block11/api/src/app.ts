@@ -129,6 +129,7 @@ export function createApp({config, repo, storage, sessionStore, disableRateLimit
         if (res.destroyed) break;
         const file = files[i];
         try {
+          if (file.uploadError) throw file.uploadError;
           const id = await service.upload(res.locals.user.id, file.buffer, metadata(values[i]));
           results.push({index: i, name: file.originalname, ok: true, photoId: id});
         } catch (error) {
@@ -169,8 +170,7 @@ export function createApp({config, repo, storage, sessionStore, disableRateLimit
     if (res.headersSent) {res.destroy(); return;}
     let e: AppError;
     if (error instanceof AppError) e = error;
-    else if (error instanceof multer.MulterError) e = new AppError(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400, error.code,
-      error.code === 'LIMIT_FILE_SIZE' ? 'Có ảnh vượt giới hạn dung lượng. Không ảnh nào được lưu; hãy bỏ ảnh quá lớn và gửi lại.' : 'Chỉ nhận 1–5 ảnh và metadata hợp lệ. Không ảnh nào được lưu.');
+    else if (error instanceof multer.MulterError) e = new AppError(400, error.code, 'Chỉ nhận 1–5 ảnh và metadata hợp lệ. Không ảnh nào được lưu.');
     else if (error instanceof SyntaxError || /multipart|boundary|unexpected end of form/i.test(error?.message ?? '')) e = new AppError(400, 'INVALID_BODY', 'Dữ liệu gửi lên không hợp lệ.');
     else {console.error(JSON.stringify({event: 'request_error', type: error?.name ?? 'Error'})); e = new AppError(503, 'UNAVAILABLE', 'Dịch vụ tạm thời chưa sẵn sàng. Vui lòng thử lại.');}
     res.status(e.status).json({ok: false, error: {code: e.code, message: e.message}});

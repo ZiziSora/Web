@@ -46,13 +46,13 @@ SeaweedFS image được khóa digest. Volume `seaweed-data` giữ **cả dữ l
 ## Quy tắc upload
 
 - Một request `multipart/form-data`: **1–5** file cùng field `photos`; field `metadata` là mảng JSON `{title, alt}` có cùng thứ tự/số lượng. Tiêu đề tùy chọn (160 ký tự), alt bắt buộc (500 ký tự).
-- Multer memory storage: mặc định tối đa **10 MiB/file**, **52 MiB/request** gồm multipart overhead. Giới hạn tổng đếm byte thực, kể cả transfer chunked. Tối đa hai request upload hoạt động đồng thời; Sharp xử lý tuần tự trong mỗi tiến trình.
-- Vượt byte/count hoặc sai multipart: từ chối **toàn request**, không ghi ảnh. Client giữ lựa chọn để sửa/gửi lại.
-- Nhận request thành công: kiểm tra chữ ký JPEG/PNG, tối đa **40 megapixel**, ảnh tĩnh và giải mã nghiêm ngặt. File giả/hỏng/quá pixel trả lỗi riêng; file hợp lệ khác vẫn được lưu.
+- Multer dùng custom storage engine trong RAM: mặc định tối đa **10 MiB/file**, **55 MiB/request** gồm multipart overhead. Khi một file vượt ngưỡng riêng, engine giải phóng buffer của file đó rồi đọc bỏ phần còn lại để tiếp tục nhận các file sau; không ghi file tạm hay gửi ảnh bị từ chối lên S3. Giới hạn tổng đếm byte thực, kể cả transfer chunked. Tối đa hai request upload hoạt động đồng thời; Sharp xử lý tuần tự trong mỗi tiến trình.
+- Vượt tổng bytes/count hoặc sai multipart: từ chối **toàn request**, không ghi ảnh. Chỉ xử lý/công bố sau khi nhận đủ và kiểm tra cấu trúc request. Client giữ lựa chọn để sửa/gửi lại.
+- Request hợp lệ trả HTTP 200 với kết quả riêng theo index: file quá dung lượng trả `FILE_TOO_LARGE`; các file còn lại được kiểm tra chữ ký JPEG/PNG, tối đa **40 megapixel**, ảnh tĩnh và giải mã nghiêm ngặt. File giả/hỏng/quá pixel cũng trả lỗi riêng; file hợp lệ khác vẫn được lưu. Ngưỡng byte là inclusive: đúng 10 MiB được nhận. Nếu mọi file đều lỗi, `results` vẫn có đủ các mục và không có ảnh nào được lưu.
 - Chuẩn hóa EXIF orientation, bỏ metadata (gồm GPS), giữ alpha; tạo WebP rộng 320/960/1600 px, không phóng lớn và không tạo kích thước trùng. Không giữ file gốc. PNG/JPEG thiếu marker kết thúc bị từ chối.
 - `MAX_FILE_BYTES`, `MAX_REQUEST_BYTES`, `MAX_PIXELS`, `VARIANT_WIDTHS`, `MAX_ACTIVE_UPLOADS`, `CLEANUP_INTERVAL_MS`, `OPERATION_LEASE_MS` cấu hình tại `.env`. Nginx cho tối đa 260 MiB, API áp dụng giới hạn đã cấu hình nhỏ hơn.
 
-Frontend kiểm tra sớm, preview bằng object URL và giải phóng URL khi bỏ ảnh/đóng form. XHR hiển thị tiến độ **cả request**; sau khi gửi xong hiển thị đang xử lý, rồi kết quả từng file. Chỉ retry các file chưa thành công. Nếu mất kết nối/lỗi chưa xác nhận commit, kiểm tra **Ảnh của tôi** trước khi gửi lại để tránh trùng ảnh; v1 không có cơ chế chống trùng theo idempotency key.
+Frontend kiểm tra sớm: khi chọn lẫn ảnh quá dung lượng, bỏ các ảnh quá lớn và báo số lượng, vẫn giữ các ảnh hợp lệ để nhập mô tả và gửi. Preview bằng object URL và giải phóng URL khi bỏ ảnh/đóng form. XHR hiển thị tiến độ **cả request**; sau khi gửi xong hiển thị đang xử lý, rồi kết quả từng file. Chỉ retry các file chưa thành công. Nếu mất kết nối/lỗi chưa xác nhận commit, kiểm tra **Ảnh của tôi** trước khi gửi lại để tránh trùng ảnh; v1 không có cơ chế chống trùng theo idempotency key.
 
 ## API và quyền
 

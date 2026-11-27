@@ -57,10 +57,39 @@ test('zero/six files and malformed metadata publish nothing',async()=>{
   await m.agent.post('/api/photos').set('Origin',origin).set('X-CSRF-Token',m.csrf).field('metadata','oops').attach('photos',data,'a.png').expect(400);
   assert.equal(f.repo.photos.size,0);assert.equal(f.storage.objects.size,0);
 });
-test('oversized file rejects whole batch before any object is written',async()=>{
-  const f=fixture({maxFileBytes:10000}),m=await member(f);
-  const result=await batch(m,[{name:'ok.png',data:await photo()},{name:'too-big.png',data:Buffer.alloc(10001)}]).expect(413);
-  assert.equal(result.body.error.code,'LIMIT_FILE_SIZE');assert.equal(f.repo.photos.size,0);assert.equal(f.storage.puts,0);
+test('oversized files preserve valid siblings and original indexes, including duplicate filenames',async()=>{
+  const data=await photo(),oversized=Buffer.alloc(data.length+128*1024);
+  for(const position of [0,1,2]) {
+    const f=fixture({maxFileBytes:data.length}),m=await member(f);
+    const files=Array.from({length:3},(_,i)=>({name:'same.png',data:i===position?oversized:data}));
+    const result=await batch(m,files).expect(200);
+    assert.deepEqual(result.body.data.results.map((r:{index:number;name:string;ok:boolean;error?:{code:string}})=>({index:r.index,name:r.name,ok:r.ok,code:r.error?.code})),
+      files.map((file,i)=>({index:i,name:file.name,ok:i!==position,code:i===position?'FILE_TOO_LARGE':undefined})));
+    assert.equal(f.repo.photos.size,2);assert.equal(f.storage.objects.size,6);assert.equal(f.repo.operations.size,0);
+  }
+});
+test('file byte limit is inclusive and five oversized files return five errors without storage writes',async()=>{
+  const data=await photo(),f=fixture({maxFileBytes:data.length}),m=await member(f);
+  const result=await batch(m,[{name:'exact.png',data},{name:'one-byte-over.png',data:Buffer.concat([data,Buffer.from([0])])}]).expect(200);
+  assert.equal(result.body.data.results[0].ok,true);
+  assert.equal(result.body.data.results[1].error.code,'FILE_TOO_LARGE');
+  assert.equal(f.repo.photos.size,1);
+  const rejected=fixture({maxFileBytes:100}),other=await member(rejected);
+  const errors=await batch(other,Array.from({length:5},()=>({name:'big.png',data}))).expect(200);
+  assert.deepEqual(errors.body.data.results.map((r:{error:{code:string}})=>r.error.code),Array(5).fill('FILE_TOO_LARGE'));
+  assert.equal(rejected.repo.photos.size,0);assert.equal(rejected.repo.operations.size,0);assert.equal(rejected.storage.puts,0);
+});
+test('malformed multipart after valid and oversized files rejects the whole batch without publishing',async()=>{
+  const data=await photo(),f=fixture({maxFileBytes:data.length}),m=await member(f),boundary='broken-boundary';
+  const body=Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n${JSON.stringify([{alt:'First'},{alt:'Second'}])}\r\n`),
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="photos"; filename="ok.png"\r\nContent-Type: image/png\r\n\r\n`),data,
+    Buffer.from(`\r\n--${boundary}\r\nContent-Disposition: form-data; name="photos"; filename="big.png"\r\nContent-Type: image/png\r\n\r\n`),Buffer.alloc(data.length+128*1024)
+  ]);
+  await m.agent.post('/api/photos').set('Origin',origin).set('X-CSRF-Token',m.csrf)
+    .set('Content-Type',`multipart/form-data; boundary=${boundary}`).send(body).expect(400);
+  assert.equal(f.repo.photos.size,0);assert.equal(f.repo.operations.size,0);assert.equal(f.storage.puts,0);
+  const next=await batch(m,[{name:'ok.png',data}]).expect(200);assert.equal(next.body.data.results[0].ok,true);
 });
 test('total body limit rejects upload without writing storage',async()=>{
   const f=fixture({maxRequestBytes:1000}),m=await member(f);

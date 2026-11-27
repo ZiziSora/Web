@@ -94,8 +94,9 @@ try{
   await page.getByLabel('Tên hiển thị').fill('Minh An');await page.getByLabel('Email',{exact:true}).fill('browser-member@example.com');await page.getByLabel('Mật khẩu',{exact:true}).fill('browser-test-password-123');
   await page.getByRole('button',{name:'Tạo tài khoản',exact:true}).click();
   await page.getByRole('dialog',{name:'Chia sẻ khoảnh khắc'}).waitFor();
-  await page.locator('input[type=file]').setInputFiles([{name:'mot.png',mimeType:'image/png',buffer:buffers[0]},{name:'hai.png',mimeType:'image/png',buffer:buffers[1]}]);
+  await page.locator('input[type=file]').setInputFiles([{name:'mot.png',mimeType:'image/png',buffer:buffers[0]},{name:'too-big.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(f.config.maxFileBytes+1)},{name:'hai.png',mimeType:'image/png',buffer:buffers[1]}]);
   assert.equal(await page.locator('.upload-draft').count(),2);
+  await page.getByText('Đã bỏ 1 ảnh vượt 10 MiB. Các ảnh còn lại vẫn được chọn.',{exact:true}).waitFor();
   await page.locator('.upload-draft').nth(0).getByLabel('Tiêu đề').fill('Góc nhìn đầu tiên');await page.locator('.upload-draft').nth(0).getByLabel('Mô tả ảnh').fill('Đồi xanh dưới nắng');
   await page.locator('.upload-draft').nth(1).getByLabel('Mô tả ảnh').fill('Dãy núi lúc sáng sớm');
   await page.screenshot({path:resolve(artifacts,'desktop-upload.png')});

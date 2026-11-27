@@ -204,8 +204,10 @@ function UploadDialog() {
     setError('');
     if (drafts.length + files.length > limits.maxFiles) {setError(`Mỗi lần chỉ được chọn tối đa ${limits.maxFiles} ảnh.`); return;}
     if (files.some(f => !['image/jpeg','image/png'].includes(f.type))) {setError('Chỉ chọn ảnh JPEG hoặc PNG.'); return;}
-    if (files.some(f => f.size > limits.maxFileBytes)) {setError(`Có ảnh vượt ${Math.round(limits.maxFileBytes/1024**2)} MiB. Hãy chọn ảnh nhỏ hơn.`); return;}
-    setDrafts(old => [...old, ...files.map(file => ({id: crypto.randomUUID(), file, url: URL.createObjectURL(file), title:'', alt:''}))]);
+    const oversized = files.filter(f => f.size > limits.maxFileBytes);
+    const accepted = files.filter(f => f.size <= limits.maxFileBytes);
+    if (oversized.length) setError(`Đã bỏ ${oversized.length} ảnh vượt ${Math.round(limits.maxFileBytes/1024**2)} MiB. ${accepted.length ? 'Các ảnh còn lại vẫn được chọn.' : 'Hãy chọn ảnh nhỏ hơn.'}`);
+    if (accepted.length) setDrafts(old => [...old, ...accepted.map(file => ({id: crypto.randomUUID(), file, url: URL.createObjectURL(file), title:'', alt:''}))]);
   }
   function remove(id: string) {setDrafts(old => old.filter(d => {if (d.id === id) {URL.revokeObjectURL(d.url); return false;} return true;}));}
   function update(id: string, key: 'title' | 'alt', value: string) {setDrafts(old => old.map(d => d.id === id ? {...d,[key]:value} : d));}
