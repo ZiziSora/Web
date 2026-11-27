@@ -90,7 +90,9 @@ orientation-gps.jpg: pixel gốc 800 x 1200, EXIF Orientation=6 và GPS GIẢ L�
 fake.jpg: text đổi đuôi, lỗi INVALID_TYPE.
 truncated.jpg / truncated.png: thiếu 12 bytes cuối, lỗi CORRUPT_IMAGE.
 over-10mib.jpg: JPEG thật có nhiễu màu, 3000 x 2200 (6.6 MP), ${(oversized.length/1024**2).toFixed(1)} MiB.
-  Thử riêng giới hạn byte: ảnh dưới 40 MP nhưng vượt 10 MiB; cả request bị từ chối.
+  Thử riêng giới hạn byte: ảnh dưới 40 MP nhưng vượt 10 MiB; trả FILE_TOO_LARGE cho file này.
+  Các file hợp lệ khác trong cùng request vẫn được lưu nếu cấu trúc và tổng bytes hợp lệ.
+  UI lọc ảnh quá lớn trước khi gửi; dùng request trực tiếp để chứng minh server.
 over-40mp.jpg: JPEG thật 6000 x 7000 = 42 MP, dưới 10 MiB; lỗi PIXEL_LIMIT.
 
 Script chỉ ghi lại các fixture có tên ở trên, không thay ảnh khác bạn tự thêm.

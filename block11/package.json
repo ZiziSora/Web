@@ -9,6 +9,7 @@
     "test": "npm test -w @luma/api",
     "test:browser": "node --import tsx scripts/browser-check.ts",
     "test:integration": "node --import tsx scripts/integration-check.ts",
+    "evidence:capture": "node --import tsx scripts/capture-evidence.mjs",
     "setup:local": "node scripts/local-setup.mjs",
     "db:generate": "npm run db:generate -w @luma/api",
     "db:deploy": "npm run db:deploy -w @luma/api",

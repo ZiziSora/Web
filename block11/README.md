@@ -2,6 +2,12 @@
 
 Ứng dụng viết mới: React/Vite + Express/TypeScript + Prisma/PostgreSQL + Multer + Sharp + SeaweedFS S3. Gallery công khai; đăng nhập để upload và quản lý ảnh của mình. Giao diện sáng lấy cảm hứng Instagram, feed dọc, lưới ảnh cá nhân và điều hướng mobile.
 
+## Slide và kịch bản demo
+
+Mở [presentation/index.html](presentation/index.html) trực tiếp bằng Chrome/Edge: **10 slide chính + 4 phụ lục**, khoảng **12–15 phút**, dùng thiết kế Block 10. Có ghi chú bằng phím **N**, điều hướng bàn phím và In/PDF. [SCRIPT.md](presentation/SCRIPT.md) chứa lời trình bày, SQL, đoạn Console và lệnh kiểm chứng; [hướng dẫn presentation](presentation/README.md) liệt kê cách chuẩn bị và các bằng chứng cần thu cùng một lần demo. Deck chạy offline và không tự gửi request hay kết nối DB/S3.
+
+[Bộ bằng chứng chạy thật](presentation/evidence.html) có ảnh Chrome DevTools, đối chiếu PostgreSQL/S3 và report/HAR đã loại dữ liệu xác thực. Để chủ động thu lại trên schema test riêng: `npm run evidence:capture -- --configured-db`; sau đó dựng lại slide. Lệnh có upload/xóa dữ liệu test và restart API test, tự dọn schema/object của nó khi xong.
+
 ## Chạy local
 
 Cần Node **22.12+**, Docker Compose và PostgreSQL (Supabase). Các lệnh dưới chạy trong `block11`.
@@ -73,7 +79,7 @@ Response: `{ok:true,data}` hoặc `{ok:false,error:{code,message}}`. Request ghi
 | `DELETE /api/photos/:id` | Chủ ảnh xóa, HTTP 202 sau khi ẩn bền vững |
 | `GET /media/:id/:width.webp` | Stream variant đã công bố, hỗ trợ ETag/304 |
 
-401: chưa đăng nhập; 403: CSRF/quyền sở hữu; 400: multipart/count/metadata không hợp lệ; 413: quá byte; 429: giới hạn tần suất/đồng thời. Các lỗi nội dung ảnh nằm trong kết quả từng file. Request auth/metadata không nhận role hay ownerId do client gửi.
+401: chưa đăng nhập; 403: CSRF/quyền sở hữu; 400: multipart/count/metadata không hợp lệ; 413: quá tổng bytes request; 429: giới hạn tần suất/đồng thời. Các lỗi nội dung ảnh nằm trong kết quả từng file. Request auth/metadata không nhận role hay ownerId do client gửi.
 
 `Photo`/`PhotoVariant` lưu metadata và **storage key**, không lưu URL tuyệt đối. Mọi URL dựng tại response. DB ghi `StorageOperation` trước khi PUT, chỉ công bố ảnh sau khi đủ object và transaction DB commit; mất phản hồi commit không kích hoạt xóa trực tiếp. Dọn file phải claim operation còn tồn tại bằng lease, tránh xóa ảnh đã công bố. Xóa ảnh: đánh dấu `deleting` → xóa mọi variant → xóa metadata. S3 lỗi được retry với backoff; không xóa metadata trước khi dọn xong.
 

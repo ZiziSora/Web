@@ -1,0 +1,366 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LUMA · Bằng chứng thực nghiệm</title><style>body{font:17px/1.6 system-ui;margin:40px auto;padding:0 24px;max-width:1200px;color:#18212e}h1,h2{color:#083b79}a{color:#0874bb}figure{margin:34px 0;border-top:2px solid #083b79;padding-top:15px}img{width:100%;height:auto;border:1px solid #dbe2e9}figcaption{font-size:15px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f6f9;padding:20px;font-size:14px}.callout{border-left:4px solid #df1740;padding:15px;background:#fff2f4}</style><h1>LUMA · Bằng chứng chạy thật</h1><p>2026-11-27T11:59:52.006Z → 2026-11-27T12:00:46.346Z · Commit nền 4cfb4b8 (working tree có thay đổi) · Schema block11_test_5bd0e28c5740</p><p class="callout">PostgreSQL và SeaweedFS thật; app chạy trong schema test riêng. DB publish và S3 delete được tiêm lỗi có kiểm soát. Đã dọn schema/object test sau khi thu; ảnh và JSON là kết quả của cùng lần chạy. Không restart SeaweedFS. Các panel bên dưới là ảnh chụp Chrome DevTools thật, không phải giao diện Network mô phỏng.</p><p><a href="index.html">← Về slide</a> · <a href="assets/evidence/report.json">Report + dữ liệu gốc đã lọc</a> · <a href="assets/evidence/network.sanitized.har">HAR đã loại dữ liệu xác thực</a></p><h2>Các ca đã đạt</h2><ul><li>5-file UI upload: JPEG + PNG + EXIF, fake and truncated rejected independently</li><li>Real Photo/PhotoVariant and object keys/bytes match</li><li>Orientation normalized, EXIF stripped, PNG alpha preserved</li><li>Desktop/mobile DOM/currentSrc + Network</li><li>ETag conditional GET 304</li><li>Per-file byte/pixel limits, request count and total limits</li><li>Actual API process restart preserves session and media</li><li>Injected DB publish failure compensates real S3 objects</li><li>Injected delete outage hides photo, keeps operation; retry removes metadata and objects</li></ul><figure id="01-upload-payload"><h2>Multipart Payload · 5 files</h2><a href="assets/evidence/01-upload-payload.png"><img loading="lazy" src="assets/evidence/01-upload-payload.png" alt="Multipart Payload · 5 files"></a><figcaption>Actual Chrome DevTools screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="02-upload-response"><h2>Per-file Response · 3 success / 2 errors</h2><a href="assets/evidence/02-upload-response.png"><img loading="lazy" src="assets/evidence/02-upload-response.png" alt="Per-file Response · 3 success / 2 errors"></a><figcaption>Actual Chrome DevTools screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="03-upload-ui"><h2>Upload UI · real PostgreSQL/S3</h2><a href="assets/evidence/03-upload-ui.png"><img loading="lazy" src="assets/evidence/03-upload-ui.png" alt="Upload UI · real PostgreSQL/S3"></a><figcaption>Application screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="04-db-variants"><h2>REAL POSTGRESQL: SELECT photoId, key, width, height, bytes FROM PhotoVariant</h2><a href="assets/evidence/04-db-variants.png"><img loading="lazy" src="assets/evidence/04-db-variants.png" alt="REAL POSTGRESQL: SELECT photoId, key, width, height, bytes FROM PhotoVariant"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="05-s3-list"><h2>REAL SEAWEEDFS: ListObjectsV2, same photoId prefixes</h2><a href="assets/evidence/05-s3-list.png"><img loading="lazy" src="assets/evidence/05-s3-list.png" alt="REAL SEAWEEDFS: ListObjectsV2, same photoId prefixes"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="06-metadata"><h2>Sharp metadata read from actual source and HTTP media bytes</h2><a href="assets/evidence/06-metadata.png"><img loading="lazy" src="assets/evidence/06-metadata.png" alt="Sharp metadata read from actual source and HTTP media bytes"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="07-desktop-dom"><h2>DESKTOP · real DOM/currentSrc · DPR=1</h2><a href="assets/evidence/07-desktop-dom.png"><img loading="lazy" src="assets/evidence/07-desktop-dom.png" alt="DESKTOP · real DOM/currentSrc · DPR=1"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="08-desktop-ui"><h2>Real gallery · desktop 1440px</h2><a href="assets/evidence/08-desktop-ui.png"><img loading="lazy" src="assets/evidence/08-desktop-ui.png" alt="Real gallery · desktop 1440px"></a><figcaption>Application screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="07-mobile-dom"><h2>MOBILE · real DOM/currentSrc · DPR=1</h2><a href="assets/evidence/07-mobile-dom.png"><img loading="lazy" src="assets/evidence/07-mobile-dom.png" alt="MOBILE · real DOM/currentSrc · DPR=1"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="08-mobile-ui"><h2>Real gallery · mobile 390px</h2><a href="assets/evidence/08-mobile-ui.png"><img loading="lazy" src="assets/evidence/08-mobile-ui.png" alt="Real gallery · mobile 390px"></a><figcaption>Application screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="09-media-headers"><h2>Media GET 304 · ETag + response headers · no cookies</h2><a href="assets/evidence/09-media-headers.png"><img loading="lazy" src="assets/evidence/09-media-headers.png" alt="Media GET 304 · ETag + response headers · no cookies"></a><figcaption>Actual Chrome DevTools screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="09b-media-values"><h2>Headers read from actual HTTP 200; conditional request returned 304</h2><a href="assets/evidence/09b-media-values.png"><img loading="lazy" src="assets/evidence/09b-media-values.png" alt="Headers read from actual HTTP 200; conditional request returned 304"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="10-byte-pixel-response"><h2>Mixed valid / over-byte / over-pixel · per-file errors</h2><a href="assets/evidence/10-byte-pixel-response.png"><img loading="lazy" src="assets/evidence/10-byte-pixel-response.png" alt="Mixed valid / over-byte / over-pixel · per-file errors"></a><figcaption>Actual Chrome DevTools screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="11-six-files"><h2>6-file request rejected before publication</h2><a href="assets/evidence/11-six-files.png"><img loading="lazy" src="assets/evidence/11-six-files.png" alt="6-file request rejected before publication"></a><figcaption>Actual Chrome DevTools screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="12-total-limit"><h2>Total request &gt;55 MiB · HTTP 413</h2><a href="assets/evidence/12-total-limit.png"><img loading="lazy" src="assets/evidence/12-total-limit.png" alt="Total request &gt;55 MiB · HTTP 413"></a><figcaption>Actual Chrome DevTools screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="13-restart"><h2>Actual API process stopped/restarted; same PostgreSQL session and media</h2><a href="assets/evidence/13-restart.png"><img loading="lazy" src="assets/evidence/13-restart.png" alt="Actual API process stopped/restarted; same PostgreSQL session and media"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="14-db-failure-response"><h2>Injected publish failure after real S3 PUT · SAVE_FAILED</h2><a href="assets/evidence/14-db-failure-response.png"><img loading="lazy" src="assets/evidence/14-db-failure-response.png" alt="Injected publish failure after real S3 PUT · SAVE_FAILED"></a><figcaption>Actual Chrome DevTools screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="15-compensation"><h2>Real S3 PUT+HEAD before failure; DELETE and HEAD 404 after cleanup</h2><a href="assets/evidence/15-compensation.png"><img loading="lazy" src="assets/evidence/15-compensation.png" alt="Real S3 PUT+HEAD before failure; DELETE and HEAD 404 after cleanup"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="16-hidden-media"><h2>Photo hidden · old URL + old ETag returns 404</h2><a href="assets/evidence/16-hidden-media.png"><img loading="lazy" src="assets/evidence/16-hidden-media.png" alt="Photo hidden · old URL + old ETag returns 404"></a><figcaption>Actual Chrome DevTools screenshot · block11_test_5bd0e28c5740</figcaption></figure><figure id="17-pending-delete"><h2>Real pending StorageOperation while injected S3 delete is unavailable</h2><a href="assets/evidence/17-pending-delete.png"><img loading="lazy" src="assets/evidence/17-pending-delete.png" alt="Real pending StorageOperation while injected S3 delete is unavailable"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><figure id="18-delete-cleaned"><h2>After retry: no Photo/PhotoVariant/object for deleted photoId</h2><a href="assets/evidence/18-delete-cleaned.png"><img loading="lazy" src="assets/evidence/18-delete-cleaned.png" alt="After retry: no Photo/PhotoVariant/object for deleted photoId"></a><figcaption>Actual Chrome DevTools Console; values read from real services · block11_test_5bd0e28c5740</figcaption></figure><h2>PhotoVariant và object trước khi xóa</h2><pre>{
+  &quot;photos&quot;: [
+    {
+      &quot;id&quot;: &quot;1d1280f0-693a-455d-bb64-95ff1ebc30cc&quot;,
+      &quot;title&quot;: &quot;&quot;,
+      &quot;alt&quot;: &quot;Bảng màu và hình khối dùng kiểm thử upload&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;status&quot;: &quot;published&quot;
+    },
+    {
+      &quot;id&quot;: &quot;597a9b08-c4b3-41e3-9d41-efd612b9d61d&quot;,
+      &quot;title&quot;: &quot;&quot;,
+      &quot;alt&quot;: &quot;Bảng màu và hình khối dùng kiểm thử upload&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;status&quot;: &quot;published&quot;
+    },
+    {
+      &quot;id&quot;: &quot;5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d&quot;,
+      &quot;title&quot;: &quot;&quot;,
+      &quot;alt&quot;: &quot;Bảng màu và hình khối dùng kiểm thử upload&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;status&quot;: &quot;published&quot;
+    }
+  ],
+  &quot;variants&quot;: [
+    {
+      &quot;photoId&quot;: &quot;1d1280f0-693a-455d-bb64-95ff1ebc30cc&quot;,
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp&quot;,
+      &quot;width&quot;: 320,
+      &quot;height&quot;: 213,
+      &quot;bytes&quot;: 4142,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;1d1280f0-693a-455d-bb64-95ff1ebc30cc&quot;,
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp&quot;,
+      &quot;width&quot;: 960,
+      &quot;height&quot;: 640,
+      &quot;bytes&quot;: 16748,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;1d1280f0-693a-455d-bb64-95ff1ebc30cc&quot;,
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;bytes&quot;: 19898,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;597a9b08-c4b3-41e3-9d41-efd612b9d61d&quot;,
+      &quot;key&quot;: &quot;photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp&quot;,
+      &quot;width&quot;: 320,
+      &quot;height&quot;: 213,
+      &quot;bytes&quot;: 3872,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;597a9b08-c4b3-41e3-9d41-efd612b9d61d&quot;,
+      &quot;key&quot;: &quot;photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp&quot;,
+      &quot;width&quot;: 960,
+      &quot;height&quot;: 640,
+      &quot;bytes&quot;: 15688,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;597a9b08-c4b3-41e3-9d41-efd612b9d61d&quot;,
+      &quot;key&quot;: &quot;photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;bytes&quot;: 18622,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d&quot;,
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp&quot;,
+      &quot;width&quot;: 320,
+      &quot;height&quot;: 213,
+      &quot;bytes&quot;: 9620,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d&quot;,
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp&quot;,
+      &quot;width&quot;: 960,
+      &quot;height&quot;: 640,
+      &quot;bytes&quot;: 36438,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d&quot;,
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;bytes&quot;: 26612,
+      &quot;format&quot;: &quot;webp&quot;
+    }
+  ],
+  &quot;operations&quot;: [],
+  &quot;objects&quot;: [
+    {
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp&quot;,
+      &quot;bytes&quot;: 19898
+    },
+    {
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp&quot;,
+      &quot;bytes&quot;: 4142
+    },
+    {
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp&quot;,
+      &quot;bytes&quot;: 16748
+    },
+    {
+      &quot;key&quot;: &quot;photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp&quot;,
+      &quot;bytes&quot;: 18622
+    },
+    {
+      &quot;key&quot;: &quot;photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp&quot;,
+      &quot;bytes&quot;: 3872
+    },
+    {
+      &quot;key&quot;: &quot;photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp&quot;,
+      &quot;bytes&quot;: 15688
+    },
+    {
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp&quot;,
+      &quot;bytes&quot;: 26612
+    },
+    {
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp&quot;,
+      &quot;bytes&quot;: 9620
+    },
+    {
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp&quot;,
+      &quot;bytes&quot;: 36438
+    }
+  ]
+}</pre><h2>Metadata đọc từ bytes thực</h2><pre>[
+  {
+    &quot;source&quot;: &quot;orientation fixture&quot;,
+    &quot;width&quot;: 800,
+    &quot;height&quot;: 1200,
+    &quot;orientation&quot;: 6,
+    &quot;hasEXIF&quot;: true
+  },
+  {
+    &quot;source&quot;: &quot;real WebP media&quot;,
+    &quot;width&quot;: 1200,
+    &quot;height&quot;: 800,
+    &quot;orientation&quot;: null,
+    &quot;hasEXIF&quot;: false
+  },
+  {
+    &quot;source&quot;: &quot;real PNG-derived media&quot;,
+    &quot;hasAlpha&quot;: true
+  }
+]</pre><h2>Restart tiến trình API</h2><pre>{
+  &quot;actualProcessRestart&quot;: true,
+  &quot;pidBefore&quot;: 30098,
+  &quot;pidAfter&quot;: 30471,
+  &quot;sessionSurvived&quot;: true,
+  &quot;mediaStatus&quot;: 200
+}</pre><h2>Bù trừ khi publish lỗi</h2><pre>{
+  &quot;journal&quot;: [
+    {
+      &quot;event&quot;: &quot;object&quot;,
+      &quot;action&quot;: &quot;PUT+HEAD&quot;,
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/320.webp&quot;,
+      &quot;bytes&quot;: 3872,
+      &quot;status&quot;: 200,
+      &quot;at&quot;: &quot;2026-11-27T12:00:33.762Z&quot;
+    },
+    {
+      &quot;event&quot;: &quot;object&quot;,
+      &quot;action&quot;: &quot;PUT+HEAD&quot;,
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/960.webp&quot;,
+      &quot;bytes&quot;: 15688,
+      &quot;status&quot;: 200,
+      &quot;at&quot;: &quot;2026-11-27T12:00:33.868Z&quot;
+    },
+    {
+      &quot;event&quot;: &quot;object&quot;,
+      &quot;action&quot;: &quot;PUT+HEAD&quot;,
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/1200.webp&quot;,
+      &quot;bytes&quot;: 18622,
+      &quot;status&quot;: 200,
+      &quot;at&quot;: &quot;2026-11-27T12:00:33.973Z&quot;
+    },
+    {
+      &quot;event&quot;: &quot;object&quot;,
+      &quot;action&quot;: &quot;DELETE&quot;,
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/320.webp&quot;,
+      &quot;at&quot;: &quot;2026-11-27T12:00:34.368Z&quot;
+    },
+    {
+      &quot;event&quot;: &quot;object&quot;,
+      &quot;action&quot;: &quot;DELETE&quot;,
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/960.webp&quot;,
+      &quot;at&quot;: &quot;2026-11-27T12:00:34.469Z&quot;
+    },
+    {
+      &quot;event&quot;: &quot;object&quot;,
+      &quot;action&quot;: &quot;DELETE&quot;,
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/1200.webp&quot;,
+      &quot;at&quot;: &quot;2026-11-27T12:00:34.571Z&quot;
+    }
+  ],
+  &quot;remainingOperations&quot;: [],
+  &quot;objectsAbsent&quot;: [
+    {
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/320.webp&quot;,
+      &quot;status&quot;: 404
+    },
+    {
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/960.webp&quot;,
+      &quot;status&quot;: 404
+    },
+    {
+      &quot;key&quot;: &quot;photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/1200.webp&quot;,
+      &quot;status&quot;: 404
+    }
+  ]
+}</pre><h2>Sau cleanup thao tác xóa</h2><pre>{
+  &quot;photos&quot;: [
+    {
+      &quot;id&quot;: &quot;1d1280f0-693a-455d-bb64-95ff1ebc30cc&quot;,
+      &quot;title&quot;: &quot;&quot;,
+      &quot;alt&quot;: &quot;Bảng màu và hình khối dùng kiểm thử upload&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;status&quot;: &quot;published&quot;
+    },
+    {
+      &quot;id&quot;: &quot;34be9c2d-b773-42b4-8ec1-7e39ba8e46a1&quot;,
+      &quot;title&quot;: &quot;Nghiệm thu upload&quot;,
+      &quot;alt&quot;: &quot;Bảng màu và hình khối dùng để kiểm thử gallery&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;status&quot;: &quot;published&quot;
+    },
+    {
+      &quot;id&quot;: &quot;5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d&quot;,
+      &quot;title&quot;: &quot;&quot;,
+      &quot;alt&quot;: &quot;Bảng màu và hình khối dùng kiểm thử upload&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;status&quot;: &quot;published&quot;
+    }
+  ],
+  &quot;variants&quot;: [
+    {
+      &quot;photoId&quot;: &quot;1d1280f0-693a-455d-bb64-95ff1ebc30cc&quot;,
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp&quot;,
+      &quot;width&quot;: 320,
+      &quot;height&quot;: 213,
+      &quot;bytes&quot;: 4142,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;1d1280f0-693a-455d-bb64-95ff1ebc30cc&quot;,
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp&quot;,
+      &quot;width&quot;: 960,
+      &quot;height&quot;: 640,
+      &quot;bytes&quot;: 16748,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;1d1280f0-693a-455d-bb64-95ff1ebc30cc&quot;,
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;bytes&quot;: 19898,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;34be9c2d-b773-42b4-8ec1-7e39ba8e46a1&quot;,
+      &quot;key&quot;: &quot;photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp&quot;,
+      &quot;width&quot;: 320,
+      &quot;height&quot;: 213,
+      &quot;bytes&quot;: 3872,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;34be9c2d-b773-42b4-8ec1-7e39ba8e46a1&quot;,
+      &quot;key&quot;: &quot;photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp&quot;,
+      &quot;width&quot;: 960,
+      &quot;height&quot;: 640,
+      &quot;bytes&quot;: 15688,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;34be9c2d-b773-42b4-8ec1-7e39ba8e46a1&quot;,
+      &quot;key&quot;: &quot;photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/1200.webp&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;bytes&quot;: 18622,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d&quot;,
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp&quot;,
+      &quot;width&quot;: 320,
+      &quot;height&quot;: 213,
+      &quot;bytes&quot;: 9620,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d&quot;,
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp&quot;,
+      &quot;width&quot;: 960,
+      &quot;height&quot;: 640,
+      &quot;bytes&quot;: 36438,
+      &quot;format&quot;: &quot;webp&quot;
+    },
+    {
+      &quot;photoId&quot;: &quot;5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d&quot;,
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp&quot;,
+      &quot;width&quot;: 1200,
+      &quot;height&quot;: 800,
+      &quot;bytes&quot;: 26612,
+      &quot;format&quot;: &quot;webp&quot;
+    }
+  ],
+  &quot;operations&quot;: [],
+  &quot;objects&quot;: [
+    {
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp&quot;,
+      &quot;bytes&quot;: 19898
+    },
+    {
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp&quot;,
+      &quot;bytes&quot;: 4142
+    },
+    {
+      &quot;key&quot;: &quot;photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp&quot;,
+      &quot;bytes&quot;: 16748
+    },
+    {
+      &quot;key&quot;: &quot;photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/1200.webp&quot;,
+      &quot;bytes&quot;: 18622
+    },
+    {
+      &quot;key&quot;: &quot;photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp&quot;,
+      &quot;bytes&quot;: 3872
+    },
+    {
+      &quot;key&quot;: &quot;photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp&quot;,
+      &quot;bytes&quot;: 15688
+    },
+    {
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp&quot;,
+      &quot;bytes&quot;: 26612
+    },
+    {
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp&quot;,
+      &quot;bytes&quot;: 9620
+    },
+    {
+      &quot;key&quot;: &quot;photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp&quot;,
+      &quot;bytes&quot;: 36438
+    }
+  ]
+}</pre><p>HAR không chứa auth/cookie/token, binary body hoặc số đo timing; không dùng file này để kết luận hiệu năng. Payload được chứng minh bằng ảnh DevTools. Chỉ schema/object của lần thu được dọn; gallery chính không thay đổi.</p></html>

@@ -1,0 +1,1431 @@
+{
+  "startedAt": "2026-11-27T11:59:52.006Z",
+  "commit": "4cfb4b8",
+  "schema": "block11_test_5bd0e28c5740",
+  "services": "Real PostgreSQL + SeaweedFS; isolated schema; real application routes",
+  "faultInjection": "Only DB publish / S3 delete failures are injected over IPC; storage writes and queries are real.",
+  "passed": true,
+  "cases": [
+    "5-file UI upload: JPEG + PNG + EXIF, fake and truncated rejected independently",
+    "Real Photo/PhotoVariant and object keys/bytes match",
+    "Orientation normalized, EXIF stripped, PNG alpha preserved",
+    "Desktop/mobile DOM/currentSrc + Network",
+    "ETag conditional GET 304",
+    "Per-file byte/pixel limits, request count and total limits",
+    "Actual API process restart preserves session and media",
+    "Injected DB publish failure compensates real S3 objects",
+    "Injected delete outage hides photo, keeps operation; retry removes metadata and objects"
+  ],
+  "screenshots": [
+    {
+      "file": "01-upload-payload.png",
+      "title": "Multipart Payload · 5 files",
+      "kind": "Actual Chrome DevTools screenshot"
+    },
+    {
+      "file": "02-upload-response.png",
+      "title": "Per-file Response · 3 success / 2 errors",
+      "kind": "Actual Chrome DevTools screenshot"
+    },
+    {
+      "file": "03-upload-ui.png",
+      "title": "Upload UI · real PostgreSQL/S3",
+      "kind": "Application screenshot"
+    },
+    {
+      "file": "04-db-variants.png",
+      "title": "REAL POSTGRESQL: SELECT photoId, key, width, height, bytes FROM PhotoVariant",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "05-s3-list.png",
+      "title": "REAL SEAWEEDFS: ListObjectsV2, same photoId prefixes",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "06-metadata.png",
+      "title": "Sharp metadata read from actual source and HTTP media bytes",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "07-desktop-dom.png",
+      "title": "DESKTOP · real DOM/currentSrc · DPR=1",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "08-desktop-ui.png",
+      "title": "Real gallery · desktop 1440px",
+      "kind": "Application screenshot"
+    },
+    {
+      "file": "07-mobile-dom.png",
+      "title": "MOBILE · real DOM/currentSrc · DPR=1",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "08-mobile-ui.png",
+      "title": "Real gallery · mobile 390px",
+      "kind": "Application screenshot"
+    },
+    {
+      "file": "09-media-headers.png",
+      "title": "Media GET 304 · ETag + response headers · no cookies",
+      "kind": "Actual Chrome DevTools screenshot"
+    },
+    {
+      "file": "09b-media-values.png",
+      "title": "Headers read from actual HTTP 200; conditional request returned 304",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "10-byte-pixel-response.png",
+      "title": "Mixed valid / over-byte / over-pixel · per-file errors",
+      "kind": "Actual Chrome DevTools screenshot"
+    },
+    {
+      "file": "11-six-files.png",
+      "title": "6-file request rejected before publication",
+      "kind": "Actual Chrome DevTools screenshot"
+    },
+    {
+      "file": "12-total-limit.png",
+      "title": "Total request >55 MiB · HTTP 413",
+      "kind": "Actual Chrome DevTools screenshot"
+    },
+    {
+      "file": "13-restart.png",
+      "title": "Actual API process stopped/restarted; same PostgreSQL session and media",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "14-db-failure-response.png",
+      "title": "Injected publish failure after real S3 PUT · SAVE_FAILED",
+      "kind": "Actual Chrome DevTools screenshot"
+    },
+    {
+      "file": "15-compensation.png",
+      "title": "Real S3 PUT+HEAD before failure; DELETE and HEAD 404 after cleanup",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "16-hidden-media.png",
+      "title": "Photo hidden · old URL + old ETag returns 404",
+      "kind": "Actual Chrome DevTools screenshot"
+    },
+    {
+      "file": "17-pending-delete.png",
+      "title": "Real pending StorageOperation while injected S3 delete is unavailable",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    },
+    {
+      "file": "18-delete-cleaned.png",
+      "title": "After retry: no Photo/PhotoVariant/object for deleted photoId",
+      "kind": "Actual Chrome DevTools Console; values read from real services"
+    }
+  ],
+  "upload": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "results": [
+          {
+            "index": 0,
+            "name": "valid.jpg",
+            "ok": true,
+            "photoId": "597a9b08-c4b3-41e3-9d41-efd612b9d61d"
+          },
+          {
+            "index": 1,
+            "name": "valid-transparent.png",
+            "ok": true,
+            "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d"
+          },
+          {
+            "index": 2,
+            "name": "orientation-gps.jpg",
+            "ok": true,
+            "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc"
+          },
+          {
+            "index": 3,
+            "name": "fake.jpg",
+            "ok": false,
+            "error": {
+              "code": "INVALID_TYPE",
+              "message": "Chỉ nhận ảnh JPEG hoặc PNG thật."
+            }
+          },
+          {
+            "index": 4,
+            "name": "truncated.jpg",
+            "ok": false,
+            "error": {
+              "code": "CORRUPT_IMAGE",
+              "message": "Ảnh JPEG bị thiếu dữ liệu."
+            }
+          }
+        ]
+      }
+    },
+    "files": [
+      "valid.jpg",
+      "valid-transparent.png",
+      "orientation-gps.jpg",
+      "fake.jpg",
+      "truncated.jpg"
+    ]
+  },
+  "persisted": {
+    "photos": [
+      {
+        "id": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "title": "",
+        "alt": "Bảng màu và hình khối dùng kiểm thử upload",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      },
+      {
+        "id": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "title": "",
+        "alt": "Bảng màu và hình khối dùng kiểm thử upload",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      },
+      {
+        "id": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "title": "",
+        "alt": "Bảng màu và hình khối dùng kiểm thử upload",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      }
+    ],
+    "variants": [
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 4142,
+        "format": "webp"
+      },
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 16748,
+        "format": "webp"
+      },
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 19898,
+        "format": "webp"
+      },
+      {
+        "photoId": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 3872,
+        "format": "webp"
+      },
+      {
+        "photoId": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 15688,
+        "format": "webp"
+      },
+      {
+        "photoId": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 18622,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 9620,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 36438,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 26612,
+        "format": "webp"
+      }
+    ],
+    "operations": [],
+    "objects": [
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp",
+        "bytes": 19898
+      },
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp",
+        "bytes": 4142
+      },
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+        "bytes": 16748
+      },
+      {
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp",
+        "bytes": 18622
+      },
+      {
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+        "bytes": 3872
+      },
+      {
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+        "bytes": 15688
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp",
+        "bytes": 26612
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp",
+        "bytes": 9620
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+        "bytes": 36438
+      }
+    ]
+  },
+  "metadata": [
+    {
+      "source": "orientation fixture",
+      "width": 800,
+      "height": 1200,
+      "orientation": 6,
+      "hasEXIF": true
+    },
+    {
+      "source": "real WebP media",
+      "width": 1200,
+      "height": 800,
+      "orientation": null,
+      "hasEXIF": false
+    },
+    {
+      "source": "real PNG-derived media",
+      "hasAlpha": true
+    }
+  ],
+  "responsive": [
+    {
+      "viewport": 1440,
+      "DPR": 1,
+      "slotCSS": 640,
+      "currentSrc": "http://127.0.0.1:5173/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+      "srcset": "/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp 320w, /media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp 960w, /media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp 1200w",
+      "sizes": "(max-width: 767px) calc(100vw - 32px), 640px",
+      "width": "1200",
+      "height": "800",
+      "loading": "eager",
+      "priority": "high",
+      "decoding": "async",
+      "alt": "Bảng màu và hình khối dùng kiểm thử upload"
+    },
+    {
+      "viewport": 390,
+      "DPR": 1,
+      "slotCSS": 358,
+      "currentSrc": "http://127.0.0.1:5173/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+      "srcset": "/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp 320w, /media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp 960w, /media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp 1200w",
+      "sizes": "(max-width: 767px) calc(100vw - 32px), 640px",
+      "width": "1200",
+      "height": "800",
+      "loading": "eager",
+      "priority": "high",
+      "decoding": "async",
+      "alt": "Bảng màu và hình khối dùng kiểm thử upload"
+    }
+  ],
+  "cache": {
+    "url": "/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+    "first": 200,
+    "conditional": 304,
+    "etag": "\"3b859503e580180cf69697043148488153c2fc7f07ce1f1b0f64cfa069e52c36\"",
+    "contentType": "image/webp",
+    "cacheControl": "public, max-age=0, must-revalidate"
+  },
+  "limits": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "results": [
+          {
+            "index": 0,
+            "name": "valid.jpg",
+            "ok": true,
+            "photoId": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1"
+          },
+          {
+            "index": 1,
+            "name": "over-10mib.jpg",
+            "ok": false,
+            "error": {
+              "code": "FILE_TOO_LARGE",
+              "message": "Ảnh vượt giới hạn dung lượng cho phép."
+            }
+          },
+          {
+            "index": 2,
+            "name": "over-40mp.jpg",
+            "ok": false,
+            "error": {
+              "code": "PIXEL_LIMIT",
+              "message": "Ảnh vượt giới hạn số pixel."
+            }
+          }
+        ]
+      }
+    }
+  },
+  "noFiles": {
+    "status": 400,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "NO_FILES",
+        "message": "Chọn từ 1 đến 5 ảnh."
+      }
+    }
+  },
+  "sixFiles": {
+    "status": 400,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "LIMIT_FILE_COUNT",
+        "message": "Chỉ nhận 1–5 ảnh và metadata hợp lệ. Không ảnh nào được lưu."
+      }
+    }
+  },
+  "overTotal": {
+    "status": 413,
+    "body": {
+      "ok": false,
+      "error": {
+        "code": "REQUEST_TOO_LARGE",
+        "message": "Tổng dữ liệu upload vượt giới hạn."
+      }
+    }
+  },
+  "restart": {
+    "actualProcessRestart": true,
+    "pidBefore": 30098,
+    "pidAfter": 30471,
+    "sessionSurvived": true,
+    "mediaStatus": 200
+  },
+  "dbFailure": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "results": [
+          {
+            "index": 0,
+            "name": "valid.jpg",
+            "ok": false,
+            "error": {
+              "code": "SAVE_FAILED",
+              "message": "Chưa xác nhận được việc lưu ảnh. Hãy kiểm tra Ảnh của tôi trước khi gửi lại."
+            }
+          }
+        ]
+      }
+    }
+  },
+  "compensation": {
+    "journal": [
+      {
+        "event": "object",
+        "action": "PUT+HEAD",
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/320.webp",
+        "bytes": 3872,
+        "status": 200,
+        "at": "2026-11-27T12:00:33.762Z"
+      },
+      {
+        "event": "object",
+        "action": "PUT+HEAD",
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/960.webp",
+        "bytes": 15688,
+        "status": 200,
+        "at": "2026-11-27T12:00:33.868Z"
+      },
+      {
+        "event": "object",
+        "action": "PUT+HEAD",
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/1200.webp",
+        "bytes": 18622,
+        "status": 200,
+        "at": "2026-11-27T12:00:33.973Z"
+      },
+      {
+        "event": "object",
+        "action": "DELETE",
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/320.webp",
+        "at": "2026-11-27T12:00:34.368Z"
+      },
+      {
+        "event": "object",
+        "action": "DELETE",
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/960.webp",
+        "at": "2026-11-27T12:00:34.469Z"
+      },
+      {
+        "event": "object",
+        "action": "DELETE",
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/1200.webp",
+        "at": "2026-11-27T12:00:34.571Z"
+      }
+    ],
+    "remainingOperations": [],
+    "objectsAbsent": [
+      {
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/320.webp",
+        "status": 404
+      },
+      {
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/960.webp",
+        "status": 404
+      },
+      {
+        "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/1200.webp",
+        "status": 404
+      }
+    ]
+  },
+  "hidden": {
+    "photos": [
+      {
+        "id": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "title": "",
+        "alt": "Bảng màu và hình khối dùng kiểm thử upload",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      },
+      {
+        "id": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1",
+        "title": "Nghiệm thu upload",
+        "alt": "Bảng màu và hình khối dùng để kiểm thử gallery",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      },
+      {
+        "id": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "title": "",
+        "alt": "Bảng màu và hình khối dùng kiểm thử upload",
+        "width": 1200,
+        "height": 800,
+        "status": "deleting"
+      },
+      {
+        "id": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "title": "",
+        "alt": "Bảng màu và hình khối dùng kiểm thử upload",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      }
+    ],
+    "variants": [
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 4142,
+        "format": "webp"
+      },
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 16748,
+        "format": "webp"
+      },
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 19898,
+        "format": "webp"
+      },
+      {
+        "photoId": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1",
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 3872,
+        "format": "webp"
+      },
+      {
+        "photoId": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1",
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 15688,
+        "format": "webp"
+      },
+      {
+        "photoId": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1",
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 18622,
+        "format": "webp"
+      },
+      {
+        "photoId": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 3872,
+        "format": "webp"
+      },
+      {
+        "photoId": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 15688,
+        "format": "webp"
+      },
+      {
+        "photoId": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 18622,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 9620,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 36438,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 26612,
+        "format": "webp"
+      }
+    ],
+    "operations": [
+      {
+        "kind": "delete",
+        "photoId": "597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+        "keys": [
+          "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+          "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+          "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp"
+        ],
+        "attempts": 1,
+        "leaseUntil": "2026-11-27T05:01:09.914Z"
+      }
+    ],
+    "objects": [
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp",
+        "bytes": 19898
+      },
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp",
+        "bytes": 4142
+      },
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+        "bytes": 16748
+      },
+      {
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/1200.webp",
+        "bytes": 18622
+      },
+      {
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp",
+        "bytes": 3872
+      },
+      {
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp",
+        "bytes": 15688
+      },
+      {
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp",
+        "bytes": 18622
+      },
+      {
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+        "bytes": 3872
+      },
+      {
+        "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+        "bytes": 15688
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp",
+        "bytes": 26612
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp",
+        "bytes": 9620
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+        "bytes": 36438
+      }
+    ]
+  },
+  "deletedMedia": 404,
+  "retrySchedule": "The isolated test retry deadline was advanced over IPC, then real PhotoService.cleanup was called; this does not measure periodic-worker timing.",
+  "afterDelete": {
+    "photos": [
+      {
+        "id": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "title": "",
+        "alt": "Bảng màu và hình khối dùng kiểm thử upload",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      },
+      {
+        "id": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1",
+        "title": "Nghiệm thu upload",
+        "alt": "Bảng màu và hình khối dùng để kiểm thử gallery",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      },
+      {
+        "id": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "title": "",
+        "alt": "Bảng màu và hình khối dùng kiểm thử upload",
+        "width": 1200,
+        "height": 800,
+        "status": "published"
+      }
+    ],
+    "variants": [
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 4142,
+        "format": "webp"
+      },
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 16748,
+        "format": "webp"
+      },
+      {
+        "photoId": "1d1280f0-693a-455d-bb64-95ff1ebc30cc",
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 19898,
+        "format": "webp"
+      },
+      {
+        "photoId": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1",
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 3872,
+        "format": "webp"
+      },
+      {
+        "photoId": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1",
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 15688,
+        "format": "webp"
+      },
+      {
+        "photoId": "34be9c2d-b773-42b4-8ec1-7e39ba8e46a1",
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 18622,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 9620,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+        "width": 960,
+        "height": 640,
+        "bytes": 36438,
+        "format": "webp"
+      },
+      {
+        "photoId": "5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d",
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": 26612,
+        "format": "webp"
+      }
+    ],
+    "operations": [],
+    "objects": [
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp",
+        "bytes": 19898
+      },
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp",
+        "bytes": 4142
+      },
+      {
+        "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+        "bytes": 16748
+      },
+      {
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/1200.webp",
+        "bytes": 18622
+      },
+      {
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp",
+        "bytes": 3872
+      },
+      {
+        "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp",
+        "bytes": 15688
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp",
+        "bytes": 26612
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp",
+        "bytes": 9620
+      },
+      {
+        "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+        "bytes": 36438
+      }
+    ]
+  },
+  "testDataRemoved": true,
+  "finishedAt": "2026-11-27T12:00:46.346Z",
+  "network": [
+    {
+      "at": "2026-11-27T11:59:59.335Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/api/photos?page=1",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "65",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"photos\":[],\"total\":0,\"page\":1,\"pageSize\":24}}"
+    },
+    {
+      "at": "2026-11-27T12:00:02.411Z",
+      "method": "POST",
+      "url": "http://127.0.0.1:5173/api/photos",
+      "status": 200,
+      "requestHeaders": {
+        "content-type": "multipart/form-data; boundary=----WebKitFormBoundaryeJepyCBB0B7a3jyW"
+      },
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "580",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"results\":[{\"index\":0,\"name\":\"valid.jpg\",\"ok\":true,\"photoId\":\"597a9b08-c4b3-41e3-9d41-efd612b9d61d\"},{\"index\":1,\"name\":\"valid-transparent.png\",\"ok\":true,\"photoId\":\"5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d\"},{\"index\":2,\"name\":\"orientation-gps.jpg\",\"ok\":true,\"photoId\":\"1d1280f0-693a-455d-bb64-95ff1ebc30cc\"},{\"index\":3,\"name\":\"fake.jpg\",\"ok\":false,\"error\":{\"code\":\"INVALID_TYPE\",\"message\":\"Chỉ nhận ảnh JPEG hoặc PNG thật.\"}},{\"index\":4,\"name\":\"truncated.jpg\",\"ok\":false,\"error\":{\"code\":\"CORRUPT_IMAGE\",\"message\":\"Ảnh JPEG bị thiếu dữ liệu.\"}}]}}"
+    },
+    {
+      "at": "2026-11-27T12:00:11.122Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/api/photos?page=1",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "1990",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"photos\":[{\"id\":\"1d1280f0-693a-455d-bb64-95ff1ebc30cc\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T12:00:01.558Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":4142,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":16748,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":19898,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp\"}]},{\"id\":\"5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T12:00:00.337Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":9620,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":36438,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":26612,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp\"}]},{\"id\":\"597a9b08-c4b3-41e3-9d41-efd612b9d61d\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T11:59:59.070Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":3872,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":15688,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":18622,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp\"}]}],\"total\":3,\"page\":1,\"pageSize\":24}}"
+    },
+    {
+      "at": "2026-11-27T12:00:11.423Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-length": "36438",
+        "content-type": "image/webp",
+        "etag": "\"9cce0dd15a5a84e53a9dc4b0ab4311231cf5552d4e39cec4ffca363b99aedb00\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:11.781Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-length": "16748",
+        "content-type": "image/webp",
+        "etag": "\"291778ed517046018e6ec417e5a3857df6c58e66cdb86921d7cfa51d985dad41\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:11.784Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-length": "15688",
+        "content-type": "image/webp",
+        "etag": "\"27cabe18cc3c63ed64bd694751cb103900ca1845ea6bc3e0bbf660a220023e67\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:13.667Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/api/photos?page=1",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "1990",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"photos\":[{\"id\":\"1d1280f0-693a-455d-bb64-95ff1ebc30cc\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T12:00:01.558Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":4142,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":16748,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":19898,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp\"}]},{\"id\":\"5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T12:00:00.337Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":9620,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":36438,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":26612,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp\"}]},{\"id\":\"597a9b08-c4b3-41e3-9d41-efd612b9d61d\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T11:59:59.070Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":3872,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":15688,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":18622,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp\"}]}],\"total\":3,\"page\":1,\"pageSize\":24}}"
+    },
+    {
+      "at": "2026-11-27T12:00:13.858Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+      "status": 304,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "image/webp",
+        "etag": "\"291778ed517046018e6ec417e5a3857df6c58e66cdb86921d7cfa51d985dad41\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:13.858Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+      "status": 304,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "image/webp",
+        "etag": "\"9cce0dd15a5a84e53a9dc4b0ab4311231cf5552d4e39cec4ffca363b99aedb00\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:13.952Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+      "status": 304,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "image/webp",
+        "etag": "\"27cabe18cc3c63ed64bd694751cb103900ca1845ea6bc3e0bbf660a220023e67\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:14.576Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-length": "3872",
+        "content-type": "image/webp",
+        "etag": "\"3b859503e580180cf69697043148488153c2fc7f07ce1f1b0f64cfa069e52c36\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:14.777Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+      "status": 304,
+      "requestHeaders": {
+        "if-none-match": "\"3b859503e580180cf69697043148488153c2fc7f07ce1f1b0f64cfa069e52c36\""
+      },
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "image/webp",
+        "etag": "\"3b859503e580180cf69697043148488153c2fc7f07ce1f1b0f64cfa069e52c36\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:20.432Z",
+      "method": "POST",
+      "url": "http://127.0.0.1:5173/api/photos",
+      "status": 200,
+      "requestHeaders": {
+        "content-type": "multipart/form-data; boundary=----WebKitFormBoundary2tJU47GayQxMV7UJ"
+      },
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "395",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"results\":[{\"index\":0,\"name\":\"valid.jpg\",\"ok\":true,\"photoId\":\"34be9c2d-b773-42b4-8ec1-7e39ba8e46a1\"},{\"index\":1,\"name\":\"over-10mib.jpg\",\"ok\":false,\"error\":{\"code\":\"FILE_TOO_LARGE\",\"message\":\"Ảnh vượt giới hạn dung lượng cho phép.\"}},{\"index\":2,\"name\":\"over-40mp.jpg\",\"ok\":false,\"error\":{\"code\":\"PIXEL_LIMIT\",\"message\":\"Ảnh vượt giới hạn số pixel.\"}}]}}"
+    },
+    {
+      "at": "2026-11-27T12:00:23.036Z",
+      "method": "POST",
+      "url": "http://127.0.0.1:5173/api/photos",
+      "status": 400,
+      "requestHeaders": {
+        "content-type": "multipart/form-data; boundary=----WebKitFormBoundarySgfXqiFKKimQNQJA"
+      },
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "82",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":false,\"error\":{\"code\":\"NO_FILES\",\"message\":\"Chọn từ 1 đến 5 ảnh.\"}}"
+    },
+    {
+      "at": "2026-11-27T12:00:23.661Z",
+      "method": "POST",
+      "url": "http://127.0.0.1:5173/api/photos",
+      "status": 400,
+      "requestHeaders": {
+        "content-type": "multipart/form-data; boundary=----WebKitFormBoundaryizXA2D0yEvvOOhn3"
+      },
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "143",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":false,\"error\":{\"code\":\"LIMIT_FILE_COUNT\",\"message\":\"Chỉ nhận 1–5 ảnh và metadata hợp lệ. Không ảnh nào được lưu.\"}}"
+    },
+    {
+      "at": "2026-11-27T12:00:26.324Z",
+      "method": "POST",
+      "url": "http://127.0.0.1:5173/api/photos",
+      "status": 413,
+      "requestHeaders": {
+        "content-type": "multipart/form-data; boundary=----WebKitFormBoundaryOCiQ0lBrNOKq9TWV"
+      },
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "109",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:32.733Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/api/photos?page=1",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "2658",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"photos\":[{\"id\":\"34be9c2d-b773-42b4-8ec1-7e39ba8e46a1\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"Nghiệm thu upload\",\"alt\":\"Bảng màu và hình khối dùng để kiểm thử gallery\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T12:00:19.625Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":3872,\"url\":\"/media/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":15688,\"url\":\"/media/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":18622,\"url\":\"/media/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/1200.webp\"}]},{\"id\":\"1d1280f0-693a-455d-bb64-95ff1ebc30cc\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T12:00:01.558Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":4142,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":16748,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":19898,\"url\":\"/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp\"}]},{\"id\":\"5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T12:00:00.337Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":9620,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":36438,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":26612,\"url\":\"/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp\"}]},{\"id\":\"597a9b08-c4b3-41e3-9d41-efd612b9d61d\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T11:59:59.070Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":3872,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":15688,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":18622,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp\"}]}],\"total\":4,\"page\":1,\"pageSize\":24}}"
+    },
+    {
+      "at": "2026-11-27T12:00:32.943Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "image/webp",
+        "etag": "\"9cce0dd15a5a84e53a9dc4b0ab4311231cf5552d4e39cec4ffca363b99aedb00\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:33.028Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "image/webp",
+        "etag": "\"291778ed517046018e6ec417e5a3857df6c58e66cdb86921d7cfa51d985dad41\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:33.383Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "image/webp",
+        "etag": "\"27cabe18cc3c63ed64bd694751cb103900ca1845ea6bc3e0bbf660a220023e67\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:33.397Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-length": "15688",
+        "content-type": "image/webp",
+        "etag": "\"27cabe18cc3c63ed64bd694751cb103900ca1845ea6bc3e0bbf660a220023e67\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:35.073Z",
+      "method": "POST",
+      "url": "http://127.0.0.1:5173/api/photos",
+      "status": 200,
+      "requestHeaders": {
+        "content-type": "multipart/form-data; boundary=----WebKitFormBoundaryqA9Z0ddeojgYmsFW"
+      },
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "222",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"results\":[{\"index\":0,\"name\":\"valid.jpg\",\"ok\":false,\"error\":{\"code\":\"SAVE_FAILED\",\"message\":\"Chưa xác nhận được việc lưu ảnh. Hãy kiểm tra Ảnh của tôi trước khi gửi lại.\"}}]}}"
+    },
+    {
+      "at": "2026-11-27T12:00:38.311Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/api/photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "660",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"id\":\"597a9b08-c4b3-41e3-9d41-efd612b9d61d\",\"ownerId\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"title\":\"\",\"alt\":\"Bảng màu và hình khối dùng kiểm thử upload\",\"width\":1200,\"height\":800,\"createdAt\":\"2026-11-27T11:59:59.070Z\",\"owner\":{\"id\":\"37555bed-d071-4304-8936-bab4e2ad32a4\",\"displayName\":\"Demo nghiệm thu\"},\"variants\":[{\"width\":320,\"height\":213,\"bytes\":3872,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp\"},{\"width\":960,\"height\":640,\"bytes\":15688,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp\"},{\"width\":1200,\"height\":800,\"bytes\":18622,\"url\":\"/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp\"}]}}"
+    },
+    {
+      "at": "2026-11-27T12:00:38.504Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+      "status": 304,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-type": "image/webp",
+        "etag": "\"27cabe18cc3c63ed64bd694751cb103900ca1845ea6bc3e0bbf660a220023e67\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:40.264Z",
+      "method": "DELETE",
+      "url": "http://127.0.0.1:5173/api/photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d",
+      "status": 202,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "no-store",
+        "content-length": "40",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":true,\"data\":{\"status\":\"deleting\"}}"
+    },
+    {
+      "at": "2026-11-27T12:00:41.781Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+      "status": 404,
+      "requestHeaders": {
+        "if-none-match": "\"3b859503e580180cf69697043148488153c2fc7f07ce1f1b0f64cfa069e52c36\""
+      },
+      "responseHeaders": {
+        "content-length": "79",
+        "content-type": "application/json; charset=utf-8"
+      },
+      "response": "{\"ok\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Ảnh không tồn tại.\"}}"
+    },
+    {
+      "at": "2026-11-27T12:00:42.536Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-length": "3872",
+        "content-type": "image/webp",
+        "etag": "\"3b859503e580180cf69697043148488153c2fc7f07ce1f1b0f64cfa069e52c36\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:42.547Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-length": "4142",
+        "content-type": "image/webp",
+        "etag": "\"35997fb5292c9e4415af7899d621a5947ac13c628d46bc3ba0067ba973c5e8f3\""
+      },
+      "response": ""
+    },
+    {
+      "at": "2026-11-27T12:00:42.628Z",
+      "method": "GET",
+      "url": "http://127.0.0.1:5173/media/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp",
+      "status": 200,
+      "requestHeaders": {},
+      "responseHeaders": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-length": "9620",
+        "content-type": "image/webp",
+        "etag": "\"36b244874a83b3bb9cd1b36a864e910232794e56f67a884463120081c085fcc9\""
+      },
+      "response": ""
+    }
+  ],
+  "journal": [
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+      "bytes": 3872,
+      "status": 200,
+      "at": "2026-11-27T11:59:58.849Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+      "bytes": 15688,
+      "status": 200,
+      "at": "2026-11-27T11:59:58.956Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp",
+      "bytes": 18622,
+      "status": 200,
+      "at": "2026-11-27T11:59:59.070Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/320.webp",
+      "bytes": 9620,
+      "status": 200,
+      "at": "2026-11-27T12:00:00.120Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/960.webp",
+      "bytes": 36438,
+      "status": 200,
+      "at": "2026-11-27T12:00:00.230Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/5c14f5a9-e12e-4b1e-a8e3-51ebed47b85d/1200.webp",
+      "bytes": 26612,
+      "status": 200,
+      "at": "2026-11-27T12:00:00.337Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/320.webp",
+      "bytes": 4142,
+      "status": 200,
+      "at": "2026-11-27T12:00:01.345Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/960.webp",
+      "bytes": 16748,
+      "status": 200,
+      "at": "2026-11-27T12:00:01.452Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/1d1280f0-693a-455d-bb64-95ff1ebc30cc/1200.webp",
+      "bytes": 19898,
+      "status": 200,
+      "at": "2026-11-27T12:00:01.559Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/320.webp",
+      "bytes": 3872,
+      "status": 200,
+      "at": "2026-11-27T12:00:19.420Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/960.webp",
+      "bytes": 15688,
+      "status": 200,
+      "at": "2026-11-27T12:00:19.523Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/34be9c2d-b773-42b4-8ec1-7e39ba8e46a1/1200.webp",
+      "bytes": 18622,
+      "status": 200,
+      "at": "2026-11-27T12:00:19.625Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/320.webp",
+      "bytes": 3872,
+      "status": 200,
+      "at": "2026-11-27T12:00:33.762Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/960.webp",
+      "bytes": 15688,
+      "status": 200,
+      "at": "2026-11-27T12:00:33.868Z"
+    },
+    {
+      "event": "object",
+      "action": "PUT+HEAD",
+      "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/1200.webp",
+      "bytes": 18622,
+      "status": 200,
+      "at": "2026-11-27T12:00:33.973Z"
+    },
+    {
+      "event": "object",
+      "action": "DELETE",
+      "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/320.webp",
+      "at": "2026-11-27T12:00:34.368Z"
+    },
+    {
+      "event": "object",
+      "action": "DELETE",
+      "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/960.webp",
+      "at": "2026-11-27T12:00:34.469Z"
+    },
+    {
+      "event": "object",
+      "action": "DELETE",
+      "key": "photos/8e1190ac-92f4-458c-a6e8-c976fef42a2e/1200.webp",
+      "at": "2026-11-27T12:00:34.571Z"
+    },
+    {
+      "event": "object",
+      "action": "DELETE",
+      "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/320.webp",
+      "at": "2026-11-27T12:00:44.508Z"
+    },
+    {
+      "event": "object",
+      "action": "DELETE",
+      "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/960.webp",
+      "at": "2026-11-27T12:00:44.608Z"
+    },
+    {
+      "event": "object",
+      "action": "DELETE",
+      "key": "photos/597a9b08-c4b3-41e3-9d41-efd612b9d61d/1200.webp",
+      "at": "2026-11-27T12:00:44.708Z"
+    }
+  ]
+}
