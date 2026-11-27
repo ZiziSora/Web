@@ -1,0 +1,53 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+datasource db {
+  provider = "postgresql"
+}
+model User {
+  id String @id
+  email String @unique @db.VarChar(254)
+  displayName String @db.VarChar(60)
+  passwordHash String
+  createdAt DateTime @default(now())
+  photos Photo[]
+}
+model Photo {
+  id String @id
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id])
+  title String @db.VarChar(160)
+  alt String @db.VarChar(500)
+  width Int
+  height Int
+  status String @default("published")
+  createdAt DateTime @default(now())
+  variants PhotoVariant[]
+  @@index([status, createdAt, id])
+  @@index([ownerId, status, createdAt, id])
+}
+model PhotoVariant {
+  id String @id
+  photoId String
+  photo Photo @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  key String @unique
+  format String @default("webp")
+  width Int
+  height Int
+  bytes Int
+  etag String
+  @@unique([photoId, width])
+}
+model StorageOperation {
+  id String @id
+  kind String
+  photoId String
+  keys String[]
+  leaseOwner String
+  leaseUntil DateTime
+  attempts Int @default(0)
+  createdAt DateTime @default(now())
+  @@index([leaseUntil])
+}
