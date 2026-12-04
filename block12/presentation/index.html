@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Block12 · Chat nhiều phòng</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="slides.js"></script>
+</head>
+<body>
+<div class="progress" aria-hidden="true"><div id="progress"></div></div>
+<main class="stage"><div class="deck">
+<section class="slide cover" id="slide-1" data-title="Chat nhiều phòng" aria-labelledby="title-1">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Thiết kế đề xuất</span></header>
+<h1 id="title-1">Chat nhiều phòng</h1>
+<div class="body"><p class="cover-intro">Kiến trúc, đặc tả giao tiếp và các quyết định thiết kế</p>
+    <div class="fact-row">
+      <div><strong>2 phòng</strong><span>Phòng chung · Góc học tập</span></div>
+      <div><strong>1 ảnh</strong><span>Tối đa trong mỗi tin nhắn</span></div>
+      <div><strong>Lịch sử riêng</strong><span>Đọc lại sau tải trang hoặc restart API</span></div>
+    </div>
+    <p class="footnote">Đặc tả và kế hoạch nghiệm thu · 11 slide · 11 phút</p></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>01 / 11</span></footer>
+<div class="speaker-notes"><p><strong>0:35</strong> · Người dùng nhập tên hiển thị, vào phòng và trao đổi giữa nhiều tab. Mỗi phòng giữ lịch sử riêng. Slide mô tả thiết kế đối chiếu với mã hiện có. Các kịch bản chạy toàn hệ thống là tiêu chí nghiệm thu.</p></div></section>
+<section class="slide" id="slide-2" data-title="Kiến trúc hệ thống" aria-labelledby="title-2">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Kiến trúc</span></header>
+<h2 id="title-2">Kiến trúc hệ thống</h2><p class="lead">HTTP phục vụ lịch sử và ảnh. WebSocket mang sự kiện chat theo phòng.</p>
+<div class="body"><div class="flow" role="group" aria-label="Trình duyệt kết nối API qua HTTP và WebSocket"><div class="node">React · Vite<small>Ô soạn thảo, danh sách tin<br>localhost:5182</small></div><span class="connector" aria-hidden="true">→</span><div class="node">HTTP + WebSocket<small>HTTP cho lịch sử / ảnh<br>WebSocket cho tham gia / gửi / nhận</small></div><span class="connector" aria-hidden="true">→</span><div class="node">Express · ws<small>Phiên ẩn danh, phòng đang tham gia<br>127.0.0.1:3012</small></div></div><div class="storage-branches">
+      <div><h3>PostgreSQL · Supabase</h3><p>Prisma ghi phòng, tin nhắn và metadata ảnh vào schema <code>block12</code>.</p></div>
+      <div><h3>SeaweedFS · S3</h3><p>API lưu file WebP vào bucket riêng. Docker giữ dữ liệu trong volume <code>chat-data</code>.</p></div>
+    </div><div class="callout">Cổng S3 local là <strong>8334</strong>. Trình duyệt đọc ảnh qua API của phòng.</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>02 / 11</span></footer>
+<div class="speaker-notes"><p><strong>1:00</strong> · Theo luồng từ tab đến API, rồi tách hai nơi lưu. PostgreSQL là nguồn lịch sử và thứ tự tin. SeaweedFS giữ file ảnh qua giao thức S3 giống Block11. Tệp Compose dành cho SeaweedFS. Supabase cung cấp PostgreSQL, còn cookie phiên do Express cấp.</p><h3>Nguồn đối chiếu</h3><ul><li><a href="../vite.config.ts">Vite proxy</a></li><li><a href="../api/server.ts">API và Prisma</a></li><li><a href="../compose.yaml">Compose SeaweedFS</a></li><li><a href="../../block11/api/src/storage.ts">S3 tại Block11</a></li></ul></div></section>
+<section class="slide" id="slide-3" data-title="Mô hình dữ liệu" aria-labelledby="title-3">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Kiến trúc</span></header>
+<h2 id="title-3">Mô hình dữ liệu</h2><p class="lead">Mỗi phòng cấp số thứ tự riêng. Mỗi mã gửi chỉ tạo được một tin trong phiên.</p>
+<div class="body"><div class="flow" role="group" aria-label="Một Room có nhiều Message, một Message có tối đa một Upload"><div class="node">Room<small>id · name · lastSeq</small></div><span class="connector" aria-hidden="true">→</span><div class="node">Message<small>roomId · seq · sessionId<br>clientMessageId · html · createdAt</small></div><span class="connector" aria-hidden="true">→</span><div class="node">Upload<small>roomId · sessionId · objectKey<br>status · expiresAt · messageId?</small></div></div><table class="keys"><thead><tr><th scope="col">Ràng buộc duy nhất</th><th scope="col">Tác dụng</th></tr></thead><tbody><tr><th scope="row"><code>(roomId, seq)</code></th><td>Xếp thứ tự trong phòng và đọc bù theo cursor.</td></tr><tr><th scope="row"><code>(sessionId, clientMessageId)</code></th><td>Gửi lại khi mất ACK vẫn trả tin đã lưu.</td></tr><tr><th scope="row"><code>Upload.messageId</code></th><td>Mỗi tin chỉ được gắn tối đa một ảnh.</td></tr></tbody></table><div class="callout">File WebP nằm trong SeaweedFS. PostgreSQL lưu khóa object và thông tin ảnh.</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>03 / 11</span></footer>
+<div class="speaker-notes"><p><strong>0:55</strong> · Room có nhiều Message, mỗi Message có thể gắn một Upload. Cập nhật lastSeq, tạo tin và gắn ảnh cùng transaction. Nếu transaction rollback thì số thứ tự cũng rollback. API trả HTML đã lọc và chỉ trả id, chiều rộng, chiều cao cho ảnh.</p><h3>Nguồn đối chiếu</h3><ul><li><a href="../prisma/schema.prisma">Prisma schema</a></li><li><a href="../api/messages.ts">Lưu và xuất tin nhắn</a></li></ul></div></section>
+<section class="slide" id="slide-4" data-title="Đặc tả HTTP" aria-labelledby="title-4">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Đặc tả giao tiếp</span></header>
+<h2 id="title-4">Đặc tả HTTP</h2><p class="lead">Cookie nhận diện phiên. Header X-Join-Id ràng buộc lịch sử và ảnh với lượt tham gia hiện tại.</p>
+<div class="body"><table class="http-contract"><thead><tr><th scope="col">Phương thức và đường dẫn</th><th scope="col">Dữ liệu vào</th><th scope="col">Kết quả</th></tr></thead><tbody><tr><th scope="row"><code>POST /api/session</code></th><td>Origin của web</td><td>204 · cấp cookie nếu chưa có phiên hợp lệ</td></tr><tr><th scope="row"><code>GET /api/rooms</code></th><td>Cookie</td><td>200 · danh sách <code>{ id, name }</code></td></tr><tr><th scope="row"><code>GET /api/rooms/:roomId/history</code></th><td><code>after</code> hoặc <code>before</code></td><td>200 · <code>messages, nextAfter, nextBefore</code></td></tr><tr><th scope="row"><code>POST /api/rooms/:roomId/uploads</code></th><td>Multipart · đúng một trường <code>image</code></td><td>201 · <code>{ id, expiresAt }</code></td></tr><tr><th scope="row"><code>GET /api/rooms/:roomId/images/:id</code></th><td>ID ảnh đã gắn với tin</td><td>200 · image/webp</td></tr></tbody></table><div class="request http-example"><b>GET</b> /api/rooms/chung/history?after=42<br>X-Join-Id: &lt;mã lượt tham gia hiện tại&gt;</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>04 / 11</span></footer>
+<div class="speaker-notes"><p><strong>1:05</strong> · Ba endpoint dưới cùng yêu cầu cookie và X-Join-Id đúng phòng, gắn với socket đang mở. Riêng request ghi và nâng cấp WebSocket phải có đúng Origin. Lịch sử trả tối đa 50 tin, giới hạn đến watermark của lượt tham gia. Dùng after để bù tin mới, before để xem tin cũ. Ví dụ giả sử watermark là 43. Mã lượt tham gia sai hoặc đã hết hiệu lực trả 403.</p><h3>Ví dụ đặc tả</h3><pre><code>GET /api/rooms/chung/history?after=42
+X-Join-Id: &lt;mã lượt tham gia&gt;
+
+{&quot;messages&quot;:[{&quot;roomId&quot;:&quot;chung&quot;,&quot;seq&quot;:43,
+  &quot;clientMessageId&quot;:&quot;abb1a960-66dd-4a59-be33-6537b53c9656&quot;,
+  &quot;displayName&quot;:&quot;An&quot;,&quot;html&quot;:&quot;&lt;p&gt;Chào cả phòng!&lt;/p&gt;&quot;,
+  &quot;createdAt&quot;:&quot;2026-12-04T03:00:00.000Z&quot;,&quot;image&quot;:null}],
+ &quot;nextAfter&quot;:null,&quot;nextBefore&quot;:null}</code></pre><h3>Nguồn đối chiếu</h3><ul><li><a href="../api/chat.ts">HTTP handlers và kiểm tra lượt tham gia</a></li><li><a href="../shared/protocol.ts">History và Message</a></li></ul></div></section>
+<section class="slide" id="slide-5" data-title="Đặc tả WebSocket" aria-labelledby="title-5">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Đặc tả giao tiếp</span></header>
+<h2 id="title-5">Đặc tả WebSocket</h2><p class="lead">Mỗi socket có một lượt tham gia. Khi đổi phòng, server thu hồi joinId cũ.</p>
+<div class="body"><table class="ws-contract"><thead><tr><th scope="col">Sự kiện</th><th scope="col">Hướng</th><th scope="col">Trường chính</th></tr></thead><tbody><tr><th scope="row"><code>room.join</code></th><td>Client → API</td><td><code>requestId, roomId, displayName</code></td></tr><tr><th scope="row"><code>room.joined</code></th><td>API → client</td><td><code>requestId, roomId, joinId, watermark</code></td></tr><tr><th scope="row"><code>message.send</code></th><td>Client → API</td><td><code>joinId, clientMessageId, html, uploadId?</code></td></tr><tr><th scope="row"><code>message.ack</code></th><td>API → tab gửi</td><td><code>joinId, message</code></td></tr><tr><th scope="row"><code>message.created</code></th><td>API → tab cùng phòng</td><td><code>joinId, message</code></td></tr><tr><th scope="row"><code>error</code></th><td>API → client</td><td><code>code, detail, requestId?, joinId?, clientMessageId?</code></td></tr></tbody></table><div class="callout">Kết nối qua <strong>/ws</strong> bằng cookie hợp lệ. Server lấy phòng và tên hiển thị từ lượt tham gia.</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>05 / 11</span></footer>
+<div class="speaker-notes"><p><strong>1:05</strong> · room.join dùng requestId để client nhận diện đúng phản hồi khi đổi phòng nhanh. message.send mang joinId nhưng không cần gửi roomId. ACK trả bản ghi chuẩn về tab gửi. Tab gửi có thể thấy cả ACK lẫn sự kiện phát và sẽ gộp chúng theo số thứ tự.</p><h3>Ví dụ đặc tả</h3><pre><code>{&quot;type&quot;:&quot;message.send&quot;,
+ &quot;joinId&quot;:&quot;8c065f2e-f921-4b39-93d3-b3771d88fd04&quot;,
+ &quot;clientMessageId&quot;:&quot;abb1a960-66dd-4a59-be33-6537b53c9656&quot;,
+ &quot;html&quot;:&quot;&lt;p&gt;Chào cả phòng!&lt;/p&gt;&quot;}</code></pre><h3>Nguồn đối chiếu</h3><ul><li><a href="../shared/protocol.ts">Định nghĩa sự kiện JSON</a></li><li><a href="../api/chat.ts">WebSocket handlers</a></li></ul></div></section>
+<section class="slide" id="slide-6" data-title="Lưu tin trước khi phát" aria-labelledby="title-6">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Thiết kế</span></header>
+<h2 id="title-6">Lưu tin trước khi phát</h2><p class="lead">Khi database commit thành công, server mới xác nhận và phát tin tới phòng.</p>
+<div class="body"><div class="flow" role="group" aria-label="Xác thực, transaction, commit, xác nhận và phát tin"><div class="node">Kiểm tra<small>joinId · UUID · sanitize HTML</small></div><span class="connector" aria-hidden="true">→</span><div class="node">Transaction<small>Cấp seq · tạo tin · gắn ảnh</small></div><span class="connector" aria-hidden="true">→</span><div class="node">Commit<small>Tin xuất hiện trong lịch sử</small></div><span class="connector" aria-hidden="true">→</span><div class="node">ACK và phát<small>Đọc hàng đã lưu theo seq</small></div></div><table class=""><thead><tr><th scope="col">Tình huống</th><th scope="col">Kết quả kỳ vọng</th></tr></thead><tbody><tr><th scope="row">Lỗi ghi database</th><td>Rollback và báo lỗi. Các tab khác không thấy tin.</td></tr><tr><th scope="row">Commit xong, ACK bị mất</th><td>Thử lại cùng UUID và cùng dữ liệu để nhận bản ghi cũ.</td></tr><tr><th scope="row">Dùng lại UUID cho dữ liệu khác</th><td>Server trả <code>ID_CONFLICT</code>.</td></tr></tbody></table><div class="callout">Bộ phát đọc bản ghi đã commit và quét lại mỗi giây để bắt các tin chưa phát.</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>06 / 11</span></footer>
+<div class="speaker-notes"><p><strong>1:10</strong> · Lấy ví dụ tin số 43. Nếu tab gửi rớt mạng sau commit, tin 43 đã nằm trong DB. Khi gửi lại, server so khớp phòng, tên hiển thị, HTML đầu vào và uploadId qua requestHash. Bản ghi cũ được trả lại. Transaction dùng khóa duy nhất để xử lý cả gửi lặp đồng thời.</p><h3>Nguồn đối chiếu</h3><ul><li><a href="../api/messages.ts">Transaction và chống gửi lặp</a></li><li><a href="../api/chat.ts">ACK và bộ phát</a></li></ul></div></section>
+<section class="slide" id="slide-7" data-title="Đồng bộ khi kết nối lại" aria-labelledby="title-7">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Thiết kế</span></header>
+<h2 id="title-7">Đồng bộ khi kết nối lại</h2><p class="lead">Mỗi phòng có cursor riêng. Client tải bù đến watermark rồi gộp các sự kiện đến trong lúc chờ.</p>
+<div class="body"><div class="timeline">
+      <div><span class="number">42</span><h3>Tin cuối đã nhận</h3><p>Tab mất mạng sau khi lưu mốc 42 của phòng hiện tại.</p></div>
+      <div><span class="number">46</span><h3>Mốc khi tham gia lại</h3><p><code>room.joined</code> trả watermark 46. HTTP đọc bù tin 43–46.</p></div>
+      <div><span class="number">47</span><h3>Tin đến khi đang tải bù</h3><p>Client đệm sự kiện 47, sau đó gộp theo <code>(roomId, seq)</code>.</p></div>
+    </div><div class="callout">Khi đổi phòng, client bỏ sự kiện có joinId cũ. Khi mất ACK, nút <strong>Thử lại</strong> giữ nguyên UUID của tin.</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>07 / 11</span></footer>
+<div class="speaker-notes"><p><strong>1:05</strong> · Lần đầu mở một phòng, tab lấy 50 tin mới nhất đến watermark. Khi có mốc cũ của phòng, tab đọc các trang sau cursor đến watermark mới. Sự kiện trực tiếp có thể tới trước HTTP, nên giữ riêng đến khi tải bù xong. Kết thúc ví dụ với dãy 43 đến 47 xuất hiện theo thứ tự, mỗi tin một lần.</p><h3>Nguồn đối chiếu</h3><ul><li><a href="../api/chat.ts">Watermark và truy vấn theo cursor</a></li><li><a href="../web/chat-client.ts">Tải bù, bộ đệm và retry</a></li></ul></div></section>
+<section class="slide" id="slide-8" data-title="Tiptap và bước sanitize" aria-labelledby="title-8">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Thiết kế</span></header>
+<h2 id="title-8">Tiptap và bước sanitize</h2><p class="lead">Tiptap tạo HTML từ ô soạn thảo. Express lọc nội dung trước khi ghi và phát tin.</p>
+<div class="body"><div class="cols wide">
+      <div><h3>Chọn trình soạn thảo</h3><ul class="clean-list"><li><strong>Tiptap 3.35.1 · MIT</strong> có sẵn đoạn văn, đậm, nghiêng, danh sách, liên kết trong StarterKit. React tự dựng thanh công cụ.</li><li><strong>Quill</strong> có toolbar dựng sẵn, Delta và xuất HTML.</li><li><strong>Lexical</strong> tích hợp React, cấu hình tính năng qua extension.</li></ul></div><div><h3>Chính sách tại server</h3><pre><code>&lt;p class=&quot;note&quot;&gt;Chào &lt;strong&gt;bạn&lt;/strong&gt;&lt;/p&gt;
+→ &lt;p&gt;Chào &lt;strong&gt;bạn&lt;/strong&gt;&lt;/p&gt;</code></pre><p><code>p, br, strong, em, ul, ol, li, a</code><br>Liên kết chỉ giữ <code>href</code> tuyệt đối bằng HTTP(S).</p></div></div><div class="callout">Tin mất hết chữ sau sanitize chỉ được gửi nếu có ảnh. Tên hiển thị được xử lý dưới dạng văn bản.</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>08 / 11</span></footer>
+<div class="speaker-notes"><p><strong>1:15</strong> · Tiptap khớp bộ định dạng cần có và trả HTML trực tiếp qua getHTML. Quill hoặc Lexical cũng có thể đáp ứng. HTML từ trình duyệt luôn đi qua bộ lọc ở Express. Ví dụ thuộc tính class bị bỏ trong khi strong còn giữ. Chính sách cũng bỏ thuộc tính sự kiện và nội dung nhúng. Mã phiên bản 3.35.1 lấy từ package.json của Block12.</p><h3>Nguồn đối chiếu</h3><ul><li><a href="../package.json">Phiên bản hiện có</a></li><li><a href="../shared/content.ts">Allowlist sanitize</a></li><li><a href="https://tiptap.dev/docs/editor/extensions/functionality/starterkit">Tiptap StarterKit</a></li><li><a href="https://github.com/ueberdosis/tiptap/blob/main/LICENSE.md">Giấy phép MIT</a></li><li><a href="https://quilljs.com/docs/api">Quill API</a></li><li><a href="https://lexical.dev/docs/getting-started/react">Lexical với React</a></li></ul></div></section>
+<section class="slide" id="slide-9" data-title="Vòng đời ảnh đính kèm" aria-labelledby="title-9">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Thiết kế</span></header>
+<h2 id="title-9">Vòng đời ảnh đính kèm</h2><p class="lead">File được xác thực tại server, chuyển sang WebP và lưu vào bucket riêng tư.</p>
+<div class="body"><div class="flow" role="group" aria-label="Kiểm tra và xử lý ảnh, lưu vào S3, sau đó gắn vào tin"><div class="node">JPEG / PNG tĩnh<small>Chữ ký và giải mã thật<br>≤ 10 MiB · ≤ 40 megapixel</small></div><span class="connector" aria-hidden="true">→</span><div class="node">Sharp<small>Xoay theo thông tin hướng<br>WebP ≤ 1600 × 1600 · bỏ metadata</small></div><span class="connector" aria-hidden="true">→</span><div class="node">SeaweedFS<small>Tạo Upload WRITING<br>PUT thành công → READY</small></div><span class="connector" aria-hidden="true">→</span><div class="node">Gắn vào tin<small>Cùng phiên, cùng phòng<br>Transaction → ATTACHED</small></div></div><table class=""><thead><tr><th scope="col">Trạng thái</th><th scope="col">Cách xử lý</th></tr></thead><tbody><tr><th scope="row">Upload lỗi</th><td>Giữ nội dung đang soạn và tệp đã chọn để thử lại hoặc bỏ ảnh.</td></tr><tr><th scope="row">Ảnh chưa gắn quá 24 giờ</th><td>Worker nhận dọn bằng cập nhật có điều kiện, chuyển sang <code>DELETING</code> rồi xóa object.</td></tr><tr><th scope="row">Ảnh đã gắn</th><td>API kiểm tra lượt tham gia trước khi trả WebP cho tab trong phòng.</td></tr></tbody></table></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>09 / 11</span></footer>
+<div class="speaker-notes"><p><strong>1:05</strong> · Mỗi tin có tối đa một upload. Backend ghi hàng WRITING trước khi PUT để còn dấu vết dọn nếu thao tác bị ngắt. Worker chạy khi API khởi động và mỗi năm phút. Khi xóa object lỗi, worker thử lại ở lần quét sau. Giữ draft là tiêu chí nghiệm thu của giao diện.</p><h3>Nguồn đối chiếu</h3><ul><li><a href="../api/images.ts">Kiểm tra tệp và chuyển WebP</a></li><li><a href="../api/uploads.ts">Trạng thái và dọn ảnh</a></li><li><a href="../api/storage.ts">S3 adapter</a></li></ul></div></section>
+<section class="slide" id="slide-10" data-title="Kịch bản nghiệm thu" aria-labelledby="title-10">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Nghiệm thu</span></header>
+<h2 id="title-10">Kịch bản nghiệm thu</h2><p class="lead">Dùng ba tab, hai tab ở Phòng chung và một tab ở Góc học tập.</p>
+<div class="body"><table class="test-matrix"><thead><tr><th scope="col">Thao tác</th><th scope="col">Tiêu chí đạt</th></tr></thead><tbody><tr><th scope="row">Gửi tin có định dạng và ảnh</th><td>Hai tab đúng phòng thấy cùng seq. PostgreSQL có tin, SeaweedFS có WebP tương ứng.</td></tr><tr><th scope="row">Đổi phòng, mất mạng rồi vào lại</th><td>Đọc bù tin theo thứ tự, mỗi tin xuất hiện một lần và đúng phòng.</td></tr><tr><th scope="row">Gây lỗi DB, mất ACK, gửi lặp</th><td>DB lỗi không phát tin. Mất ACK và gửi lại chỉ có một bản ghi.</td></tr><tr><th scope="row">File giả, upload lỗi, HTML ngoài allowlist</th><td>Ảnh giả bị từ chối, bản nháp còn, HTML lưu đã được lọc.</td></tr><tr><th scope="row">Restart API, tải lại trang</th><td>Lịch sử và ảnh đã gắn còn truy cập sau khi tham gia lại.</td></tr></tbody></table><div class="callout"><strong>Bằng chứng cần thu</strong> · DevTools HTTP/WS ↔ hàng Message/Upload ↔ object trong SeaweedFS.</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>10 / 11</span></footer>
+<div class="speaker-notes"><p><strong>1:05</strong> · Đối chiếu cùng clientMessageId và seq giữa Network, giao diện và cơ sở dữ liệu. Sau đó dùng objectKey trong Upload để kiểm tra file trong SeaweedFS. Chạy thêm ca ảnh quá hạn để xác nhận ảnh chưa gắn được dọn còn ảnh đã gắn vẫn có thể xem. Các hàng trên mô tả kết quả mong đợi.</p><h3>Nguồn đối chiếu</h3><ul><li><a href="../tests/content.test.ts">Kiểm thử nội dung đã có trong mã</a></li></ul></div></section>
+<section class="slide" id="slide-11" data-title="Giới hạn còn lại" aria-labelledby="title-11">
+<header class="masthead"><span class="issue">Block12 / Chat realtime</span><span>Giới hạn</span></header>
+<h2 id="title-11">Giới hạn còn lại</h2><p class="lead">Thiết kế hướng tới demo nhiều tab trên một máy với một tiến trình API.</p>
+<div class="body"><table class="test-matrix"><thead><tr><th scope="col">Giới hạn</th><th scope="col">Hệ quả</th></tr></thead><tbody><tr><th scope="row">Một API instance</th><td>Lượt tham gia hiện nằm trong bộ nhớ tiến trình. Sau restart, tab cần kết nối và tham gia lại.</td></tr><tr><th scope="row">Phiên ẩn danh</th><td>Tên hiển thị do người dùng tự nhập. Đăng nhập và phân quyền nằm ngoài đề bài.</td></tr><tr><th scope="row">Phạm vi tính năng</th><td>Phòng cố định, tối đa một ảnh mỗi tin. Quản lý phòng, online, sửa và xóa tin nằm ngoài phạm vi.</td></tr><tr><th scope="row">Trạng thái xác minh</th><td>Cần chạy nghiệm thu toàn hệ thống với UI, Supabase và SeaweedFS thật trước khi báo kết quả.</td></tr></tbody></table><div class="callout">Điều cần chứng minh khi demo là <strong>đúng phòng, không trùng tin, và đọc lại được sau restart</strong>.</div></div>
+<footer class="footer"><span>Block12 · Kiến trúc và đặc tả</span><span>11 / 11</span></footer>
+<div class="speaker-notes"><p><strong>0:40</strong> · Giải thích phạm vi demo một API instance. Trạng thái lượt tham gia có thể mất khi restart, còn history thuộc PostgreSQL và ảnh thuộc volume SeaweedFS. Chỉ công bố ca đã đạt sau khi có đối chiếu HTTP, WebSocket, DB và object trên môi trường chạy thật.</p><h3>Nguồn đối chiếu</h3><ul><li><a href="../api/chat.ts">Trạng thái lượt tham gia nằm trong tiến trình</a></li><li><a href="../compose.yaml">Volume SeaweedFS</a></li></ul></div></section>
+</div></main>
+<nav class="nav" aria-label="Điều khiển bài trình bày">
+  <button id="previous" type="button" aria-label="Slide trước">Trước</button>
+  <span class="counter" id="counter">01 / 11</span>
+  <button id="next" type="button" aria-label="Slide tiếp theo">Sau</button>
+  <label for="slide-picker" class="live-announcement">Chọn slide</label>
+  <select id="slide-picker"></select>
+  <button id="notes-toggle" type="button" aria-controls="notes-drawer" aria-expanded="false">Ghi chú (N)</button>
+  <button id="first" type="button">Về đầu</button>
+  <button id="fullscreen" class="optional-control" type="button" aria-pressed="false">Toàn màn hình</button>
+  <button id="print" class="optional-control" type="button">In / PDF</button>
+  <span class="shortcut">← → chuyển slide</span>
+</nav>
+<aside id="notes-drawer" class="notes-drawer" role="dialog" aria-label="Ghi chú người trình bày" hidden>
+  <header><strong>Ghi chú thuyết trình</strong><button id="notes-close" type="button">Đóng (Esc)</button></header>
+  <div class="notes-content"></div>
+</aside>
+<div id="announcement" class="live-announcement" role="status" aria-live="polite"></div>
+<noscript>JavaScript đang tắt. Cuộn để xem hoặc in toàn bộ slide. Ghi chú nằm trong SCRIPT.md.</noscript>
+</body></html>
