@@ -1,0 +1,24 @@
+name: block12
+services:
+  seaweedfs:
+    image: chrislusf/seaweedfs@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    working_dir: /data
+    command: ["server", "-dir=/data", "-master.dir=/data", "-ip=seaweedfs", "-ip.bind=0.0.0.0", "-filer", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-s3.port.iceberg=0", "-s3.port.lance=0", "-master.telemetry=false", "-master.volumeSizeLimitMB=256", "-volume.max=8"]
+    ports: ["127.0.0.1:8334:8333"]
+    volumes:
+      - chat-data:/data
+      - type: bind
+        source: ./.runtime/s3.json
+        target: /etc/seaweedfs/s3.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./infra/filer.toml:/etc/seaweedfs/filer.toml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+volumes:
+  chat-data:

@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client"
+  output = "../api/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["block12"]
+}
+
+model Room {
+  id      String    @id @db.VarChar(32)
+  name    String
+  lastSeq Int       @default(0)
+  messages Message[]
+  uploads  Upload[]
+
+  @@schema("block12")
+}
+
+model Message {
+  id              String   @id @default(uuid()) @db.Uuid
+  roomId          String   @db.VarChar(32)
+  room            Room     @relation(fields: [roomId], references: [id])
+  seq             Int
+  sessionId       String   @db.Uuid
+  clientMessageId String   @db.Uuid
+  displayName     String   @db.VarChar(48)
+  html            String
+  requestHash     String   @db.Char(64)
+  createdAt       DateTime @default(now())
+  image           Upload?
+
+  @@unique([sessionId, clientMessageId])
+  @@unique([roomId, seq])
+  @@schema("block12")
+}
+
+enum UploadStatus {
+  WRITING
+  READY
+  ATTACHED
+  DELETING
+
+  @@schema("block12")
+}
+
+model Upload {
+  id        String       @id @db.Uuid
+  roomId    String       @db.VarChar(32)
+  room      Room         @relation(fields: [roomId], references: [id])
+  sessionId String       @db.Uuid
+  messageId String?      @unique @db.Uuid
+  message   Message?     @relation(fields: [messageId], references: [id])
+  objectKey String       @unique
+  status    UploadStatus @default(WRITING)
+  expiresAt DateTime
+  width     Int
+  height    Int
+  bytes     Int
+
+  @@index([status, expiresAt])
+  @@schema("block12")
+}
